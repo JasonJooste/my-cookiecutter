@@ -1,0 +1,25 @@
+# Default settings, read by scripts/settings.py (pydantic-settings), which declares each one's type.
+# Every setting has its default here, with a comment saying what it's for and which target uses it.
+# Override one for a single run with an environment variable: SETTINGS_<NAME>=<value> make <target>.
+# Secrets never go here: they're read from the system keyring (make secret NAME=<name>),
+# or from ~/.secrets/<name> where there's no keyring.
+
+# Example: replace with the project's own settings (and remove the field from scripts/settings.py)
+example_threshold: 0.5
+{% if cookiecutter.ml %}
+
+# Model tracking with MLflow (scripts/tracking.py), for any target that trains a model.
+mlflow:
+  # Where runs are recorded. null: the local store in processing/mlflow/ (kept by make clean;
+  # make mlflow-ui to browse it). Or a tracking server, e.g. http://localhost:5000; its
+  # password or token are secrets: mlflow_tracking_password, mlflow_tracking_token.
+  tracking_uri: null
+  username: null                      # for a tracking server with basic auth
+  # Runs are grouped under this experiment
+  experiment: {{ cookiecutter.project_slug }}
+  autolog: true                       # record params, metrics and models of sklearn, xgboost, pytorch... automatically
+  log_models: true                    # autolog saves each fitted model as an artifact of its run
+  log_input_examples: true            # and an example input with it, so the model's signature is recorded
+  log_datasets: false                 # autolog records the training data's metadata
+  ui_port: 5000                       # make mlflow-ui serves the local store at http://127.0.0.1:<ui_port>
+{% endif %}

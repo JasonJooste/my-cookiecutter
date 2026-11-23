@@ -8,6 +8,7 @@
 - `processing/`: every other generated output, one directory per step. `processing/index/` describes everything in `clean/`.
 - `scripts/`: one script per step, each run by a make target. Docstring first, with a `Usage:` line.
 - `scripts/clean/`, `scripts/index/`: cleaners and indexers, picked up by file name (see the docstrings of `build_clean.py` and `build_index.py`; `_example*.py` show the shape).
+- `settings.yaml`: the default settings, read by `scripts/settings.py` (see Conventions).
 - `docs/`: the vision SRS and SDD (`vision_requirements.md`, `vision_design.md`), one requirements and design pair per phase in `docs/branches/` (`<phase>_requirements.md`, `<phase>_design.md`), the vendored templates in `docs/des_req_templates/`, and how to use the files the user edits by hand: input formats, review tools.
 
 ## Requirements, design and branches
@@ -20,6 +21,10 @@
 - Things that are slow or costly to regenerate (downloads, paid APIs, hours of compute) and files holding the user's answers go in `KEEP`, so `make clean` spares them. `make purge` removes everything.
 - Write each output under a temporary name and rename it, so an interrupted run leaves nothing half-written. Long steps skip what's already done, so they can simply be rerun.
 - Pin Python packages in `requirements.txt` and list system packages in `apt-requirements.txt`, each with a comment saying which target needs it.
-- Secrets never go on a command line (visible in `ps`) or in the repo: read them from `~/.secrets/<name>`.
+- Settings are managed with pydantic-settings in `scripts/settings.py`: each one is a typed field there, and its default is in `settings.yaml`, with a comment saying what it's for. Scripts read them with `from settings import settings`, never with their own constants, `argparse` defaults, `os.environ` or config files. To add one, add the field and its default in the same commit. `SETTINGS_<NAME>=<value>` overrides one for a run.
+{% if cookiecutter.ml %}
+- Every script that trains a model does it inside `start_run()` from `scripts/tracking.py`, which logs it to MLflow with the settings under `mlflow:` in `settings.yaml`: autolog records params, metrics and the model; log anything else with `mlflow.log_*`. Don't write models to files of your own. Runs go to `processing/mlflow/` (in `KEEP`) unless `mlflow.tracking_uri` names a server; `make mlflow-ui` browses them.
+{% endif %}
+- Secrets never go on a command line (visible in `ps`), in the repo or in `settings.yaml`. Each one is a `SecretStr | None = None` field in `scripts/settings.py`, which reads it from the system keyring (service `secrets`, the field name as the username), or from `~/.secrets/<field>` where there's no keyring. The user stores one with `make secret NAME=<field>`; never read, print or log a secret's value yourself, and don't try to get around the deny rules that block it.
 - Hidden files are ignored throughout.
 - No whitespace in file or directory names anywhere, `raw/` included: make can't handle it. `make clean-data` stops on any it finds in `raw/` and prints the `scripts/rename_spaces.py` command to fix it at the source. That renames the original data (with an undo log), so the user runs it, never Claude.

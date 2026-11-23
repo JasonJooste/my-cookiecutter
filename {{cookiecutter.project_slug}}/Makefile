@@ -16,6 +16,16 @@
 #   this machine and never committed.
 #   Every make run first mounts any that aren't mounted yet.
 #
+#   Settings: defaults in settings.yaml, typed and loaded by scripts/settings.py
+#   (pydantic-settings). SETTINGS_<NAME>=<value> make ... overrides one for a run.
+#   Secrets are read from the system keyring (make secret NAME=<name> to store one),
+#   or from ~/.secrets/<name> where there's no keyring.
+#
+{% if cookiecutter.ml %}
+#   processing/mlflow/         MLflow's local store: each training run's params, metrics and
+#                              model (scripts/tracking.py; make mlflow-ui to browse it). In KEEP.
+#
+{% endif %}
 #   make hooks turns on the git hooks that check the SRS and SDD (see CONTRIBUTING.md).
 #
 #   make clean removes what's quick to rebuild. make purge removes everything,
@@ -26,7 +36,7 @@
 
 # Mount any raw data that isn't mounted yet, before anything looks for it.
 # A failure doesn't stop make, so targets that don't need it still build.
-ifeq ($(filter help hooks mounts mount unmount mount-status apt,$(MAKECMDGOALS)),)
+ifeq ($(filter help hooks mounts mount unmount mount-status apt secret{% if cookiecutter.ml %} mlflow-ui{% endif %},$(MAKECMDGOALS)),)
 $(shell python3 scripts/mounts.py mount >&2)
 endif
 
@@ -34,7 +44,7 @@ endif
 VENV := .venv
 PY   := $(VENV)/bin/python
 
-.PHONY: all help hooks venv apt mounts mount unmount mount-status clean-data index clean purge
+.PHONY: all help hooks venv apt mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} clean-data index clean purge
 .DELETE_ON_ERROR:
 
 all: index
@@ -82,6 +92,18 @@ unmount:
 mount-status:
 	@python3 scripts/mounts.py status
 
+# Store a secret in the system keyring, where scripts/settings.py finds it. It prompts for the
+# value, so it never goes on a command line.
+secret: | $(VENV)/.installed
+	@test -n "$(NAME)" || { echo 'Usage: make secret NAME=<settings field>'; exit 1; }
+	@$(PY) -m keyring set secrets $(NAME)
+
+{% if cookiecutter.ml %}
+# Browse the training runs and models in processing/mlflow/
+mlflow-ui: | $(VENV)/.installed
+	@$(PY) scripts/tracking.py ui
+
+{% endif %}
 # Always run: the script itself skips what's up to date
 clean-data: | $(VENV)/.installed
 	@$(PY) scripts/build_clean.py
@@ -91,7 +113,8 @@ index: clean-data
 	@$(PY) scripts/build_index.py processing/index
 
 # Outputs in processing/ that clean keeps: slow to regenerate, or your answers
-KEEP :=
+KEEP :={% if cookiecutter.ml %} mlflow{% endif %}
+
 
 clean:
 	rm -rf clean
