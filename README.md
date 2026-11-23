@@ -1,0 +1,22 @@
+# my-cookiecutter
+
+A [cookiecutter](https://cookiecutter.readthedocs.io) template for data projects built around a Makefile.
+
+```
+pipx run cookiecutter ~/Documents/projects/my-cookiecutter
+```
+
+The generated project has:
+- `raw/`: source data, only ever read. Directories kept outside the repo are bind-mounted read-only (`make mounts` asks where they live; every make run mounts them). They're mounted in the hidden `.mounts/`, with a symlink at each mount point, so they stay out of the file manager's sidebar. Their config stays out of git.
+- `clean/`: `raw/` made ready to use. Cleaners in `scripts/clean/` rewrite the files they claim; everything else is a symlink back to `raw/`. Stale files are pruned, and `clean/.sources.csv` records each file's source.
+- `processing/index/`: `files.csv` lists every file in `clean/` with its source, cleaner, size and mtime. Each indexer in `scripts/index/` adds its own CSV, rebuilt only for changed files.
+- `make clean` for what's quick to rebuild, `make purge` for everything, including the outputs listed in `KEEP`.
+- `make venv` and `make apt` set up dependencies from `requirements.txt` and `apt-requirements.txt`.
+- `make help` prints the pipeline comment at the top of the Makefile.
+- `CLAUDE.md` with the conventions, and `.claude/settings.json` denying edits to `raw/` and `clean/`.
+- The requirements and design workflow from servemi: `CONTRIBUTING.md` is the standard guide to the vision SRS and SDD, the `main` → `<phase>` → `<phase>-<feature>` branches and the requirements and design documents each phase gets (plans nest two levels; feature branches are implementation only). `docs/vision_requirements.md` and `docs/vision_design.md` are made from jam01's guided templates, vendored in `docs/des_req_templates/`; phase documents go in `docs/branches/` as `<phase>_requirements.md` and `<phase>_design.md`, and also hold the phase's progress, so there's no separate plan. To change the standard, change it here, not in a project.
+- Git hooks (`scripts/git-hooks/`, turned on by `make hooks`) that have an LLM check the documents: each one the first time it's committed finished (no `➥` template guidance left), and each merge into a phase or `main` against the vision and the phase's documents. The model is any command that reads a prompt on stdin, `claude -p` by default (`git config llm.command` to change it).
+
+## Design decisions
+
+- **Raw data mounts live in a hidden directory, with a symlink at each mount point.** Mounted at the mount point itself, each one showed up in the file manager's sidebar, as GVfs lists FUSE mounts under the home directory. `x-gvfs-hide` is the usual fix, but bindfs is built against libfuse 2, which rejects `x-` options, and the flag only takes effect through `mount(8)` and `/etc/fstab`, which need sudo for every mount. GVfs leaves out mounts below a hidden directory, so `scripts/mounts.py` mounts `raw/diary` at `.mounts/diary` and makes `raw/diary` a symlink to it. Scripts follow the symlink, as `visible_files` already followed links. Projects mounted the old way: `make unmount`, then `make mount`.

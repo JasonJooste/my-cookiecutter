@@ -1,0 +1,6 @@
+{
+  "project_name": "My Project",
+  "project_slug": "{{ cookiecutter.project_name.lower().replace(' ', '_').replace('-', '_') }}",
+  "description": "What this project makes, in one line",
+  "_copy_without_render": ["scripts/*", ".claude/*", "docs/des_req_templates/*"]
+}
