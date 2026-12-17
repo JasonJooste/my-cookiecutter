@@ -18,7 +18,7 @@
 #
 #   Settings: defaults in settings.yaml, typed and loaded by scripts/settings.py
 #   (pydantic-settings). SETTINGS_<NAME>=<value> make ... overrides one for a run.
-#   Secrets are read from the system keyring (make secret NAME=<name> to store one),
+#   Secrets are read from the system keyring (make secret asks for one and stores it),
 #   or from ~/.secrets/<name> where there's no keyring.
 #
 {% if cookiecutter.ml %}
@@ -92,11 +92,11 @@ unmount:
 mount-status:
 	@python3 scripts/mounts.py status
 
-# Store a secret in the system keyring, where scripts/settings.py finds it. It prompts for the
-# value, so it never goes on a command line.
+# Store a secret in the system keyring, where settings.py finds it. It asks which secret, and
+# adds a new one's field to settings.py; the value is typed at a prompt that doesn't show it.
+# Nothing goes on the command line, so nothing reaches shell history or ps.
 secret: | $(VENV)/.installed
-	@test -n "$(NAME)" || { echo 'Usage: make secret NAME=<settings field>'; exit 1; }
-	@$(PY) -m keyring set secrets $(NAME)
+	@$(PY) scripts/settings.py store-secret
 
 {% if cookiecutter.ml %}
 # Browse the training runs and models in processing/mlflow/

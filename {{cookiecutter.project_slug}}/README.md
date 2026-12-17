@@ -15,7 +15,7 @@ Raw data kept outside the repo is mounted read-only in the hidden `.mounts/`, an
 
 Settings are managed with [pydantic-settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/): the defaults are in `settings.yaml`, and `scripts/settings.py` declares each one's type. Override one for a run with `SETTINGS_<NAME>=<value> make <target>`.
 
-Secrets are read from the system keyring: `make secret NAME=<name>` stores one (it prompts for the value). Where there's no keyring (SSH, cron, containers), put it in `~/.secrets/<name>` instead, with `chmod 600`.
+Secrets are read from the system keyring: `make secret` stores one. It asks which secret (adding a new one to `settings.py`) and then its value, without showing it, so nothing goes on the command line or into your shell history. Where there's no keyring (SSH, cron, containers), put it in `~/.secrets/<name>` instead, with `chmod 600`.
 
 {% if cookiecutter.ml %}
 Training runs are logged with [MLflow](https://mlflow.org): parameters, metrics and the model, to `processing/mlflow/` by default (`make mlflow-ui` to browse them), or to a tracking server set in `settings.yaml`. See `scripts/tracking.py`.
