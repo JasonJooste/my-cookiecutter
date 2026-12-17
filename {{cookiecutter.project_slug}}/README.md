@@ -38,7 +38,7 @@ Data flows from `data/raw/` (yours) and `data/external/` (downloaded by `make ex
 
 `make lint` checks the code with ruff (`make format` fixes what it can) and `make test` runs the tests in `tests/`. Notebooks for exploring go in `notebooks/`; their outputs are stripped on commit.
 
-`make clean` removes what's quick to rebuild; `make purge` removes all generated output, downloads included. See `CLAUDE.md` for the layout and conventions.
+`make clean` removes what's quick to rebuild; `make purge` removes all generated output, downloads included. See `AGENTS.md` for the layout and conventions.
 {% else %}
-`make lint` checks the code with ruff (`make format` fixes what it can) and `make test` runs the tests in `tests/`. `make clean` removes caches and build output. See `CLAUDE.md` for the layout and conventions.
+`make lint` checks the code with ruff (`make format` fixes what it can) and `make test` runs the tests in `tests/`. `make clean` removes caches and build output. See `AGENTS.md` for the layout and conventions.
 {% endif %}

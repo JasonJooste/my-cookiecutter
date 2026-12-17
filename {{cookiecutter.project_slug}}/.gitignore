@@ -17,8 +17,10 @@
 /.pytest_cache/
 __pycache__/
 
+{% if "claude" in cookiecutter.agent ~ cookiecutter.additional_agents %}
 # Personal Claude Code settings
 /.claude/settings.local.json
+{% endif %}
 {% if cookiecutter.kind == "data" %}
 
 # Undo log of scripts/rename_spaces.py: names from your raw data

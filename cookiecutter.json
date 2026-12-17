@@ -4,13 +4,25 @@
   "description": "What this project makes, in one line",
   "kind": ["data", "software"],
   "ml": false,
+  "agent": ["claude-code", "codex", "opencode", "cursor", "gemini-cli", "other"],
+  "additional_agents": "no",
   "__prompts__": {
     "kind": {
       "__prompt__": "What kind of project?",
       "data": "data: a pipeline from raw data to outputs, with mounts, cleaners and notebooks",
       "software": "software: a Python package in src/, without the data pipeline"
     },
-    "ml": "Will it train ML models? (adds MLflow tracking; data projects only)"
+    "ml": "Will it train ML models? (adds MLflow tracking; data projects only)",
+    "agent": {
+      "__prompt__": "Which coding agent will work on it? (it gets the project's deny rules)",
+      "claude-code": "Claude Code",
+      "codex": "OpenAI Codex CLI",
+      "opencode": "opencode",
+      "cursor": "Cursor CLI",
+      "gemini-cli": "Gemini CLI (set up by hand: no project-level rules)",
+      "other": "another agent (prints the steps to set it up by hand)"
+    },
+    "additional_agents": "Any more agents? Comma-separated, from claude-code, codex, opencode, cursor, gemini-cli, other"
   },
   "_jinja2_env_vars": {
     "trim_blocks": true,
@@ -19,7 +31,6 @@
   "_copy_without_render": [
     "scripts/*",
     "notebooks/*",
-    ".claude/*",
     "docs/des_req_templates/*"
   ]
 }
