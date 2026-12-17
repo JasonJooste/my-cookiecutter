@@ -18,6 +18,7 @@ Hidden files, mount points and symlinks to directories under a DIR are
 left alone. Nothing is renamed
 if any new name is already taken.
 """
+
 import csv
 import os
 import re
@@ -44,8 +45,11 @@ def plan(root):
     # Top-down, so hidden directories, mounts and links to them (raw/ mount points)
     # are skipped with everything under them
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if not d.startswith(".")
-                       and not os.path.ismount(Path(dirpath, d)) and not os.path.islink(Path(dirpath, d))]
+        dirnames[:] = [
+            d
+            for d in dirnames
+            if not d.startswith(".") and not os.path.ismount(Path(dirpath, d)) and not os.path.islink(Path(dirpath, d))
+        ]
         rel = Path(dirpath).relative_to(root)
         for name in filenames + dirnames:
             if not name.startswith(".") and WHITESPACE.search(name):
@@ -95,7 +99,7 @@ def undo():
         new.rename(old)
         done += 1
     # Whatever wasn't put back stays in the log, to retry
-    kept += todo[:len(todo) - done]
+    kept += todo[: len(todo) - done]
     if kept:
         with LOG.open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")

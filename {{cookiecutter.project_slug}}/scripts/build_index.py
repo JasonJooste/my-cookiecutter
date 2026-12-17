@@ -23,9 +23,10 @@ case, and * matches across /.
 A file's row is reused while its size and mtime are unchanged, unless the
 indexer or a helper was edited after its CSV was written, so rerunning is cheap.
 """
+
 import csv
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from repo import BASE_DIR, CLEAN, edited, load_plugins, matches, visible_files
@@ -55,7 +56,7 @@ def write(path, columns, rows):
 def stat(rel):
     """Size and mtime, of the raw file for a symlink."""
     st = (CLEAN / rel).stat()
-    mtime = datetime.fromtimestamp(st.st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    mtime = datetime.fromtimestamp(st.st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"file": f"clean/{rel}", "bytes": str(st.st_size), "mtime": mtime}
 
 
@@ -74,7 +75,7 @@ def index(name, module, files, out_dir):
     if todo:
         paths = [CLEAN / rel for rel in todo]
         found = module.rows(paths) if hasattr(module, "rows") else {p: module.row(p) for p in paths}
-        for rel, path in zip(todo, paths):
+        for rel, path in zip(todo, paths, strict=True):
             rows[rel].update(found.get(path) or {})
         print(f"{name}: {len(todo)} indexed, {len(covered) - len(todo)} unchanged")
     write(out, STAT + module.COLUMNS, [rows[rel] for rel in covered])
@@ -91,8 +92,11 @@ def main():
     covering = {rel: [] for rel in files}
     indexers = load_plugins(INDEXERS)
     for name, module in indexers.items():
-        if not hasattr(module, "PATTERNS") or not hasattr(module, "COLUMNS") \
-                or not (hasattr(module, "row") or hasattr(module, "rows")):
+        if (
+            not hasattr(module, "PATTERNS")
+            or not hasattr(module, "COLUMNS")
+            or not (hasattr(module, "row") or hasattr(module, "rows"))
+        ):
             sys.exit(f"scripts/index/{name}.py needs PATTERNS, COLUMNS, and row() or rows()")
         for rel in index(name, module, files, out_dir):
             covering[rel].append(name)
@@ -102,8 +106,14 @@ def main():
     for rel in files:
         row = stat(rel)
         source = sources.get(row["file"], {})
-        rows.append(row | {"source": source.get("source", ""), "cleaner": source.get("cleaner", ""),
-                           "indexes": " ".join(covering[rel])})
+        rows.append(
+            row
+            | {
+                "source": source.get("source", ""),
+                "cleaner": source.get("cleaner", ""),
+                "indexes": " ".join(covering[rel]),
+            }
+        )
     write(out_dir / "files.csv", FILES, rows)
 
     for path in out_dir.glob("*.csv"):

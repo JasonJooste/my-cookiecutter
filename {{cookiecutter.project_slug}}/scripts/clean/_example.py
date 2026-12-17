@@ -2,6 +2,7 @@
 
 Strips YAML front matter from markdown notes, so clean/notes/*.md is just the text.
 """
+
 import re
 
 PATTERNS = ["notes/*.md"]

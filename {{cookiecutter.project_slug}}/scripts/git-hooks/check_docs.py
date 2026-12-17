@@ -13,6 +13,7 @@ The user can skip the checks with --no-verify. The model is set in llm.py.
 
 Usage: python3 scripts/git-hooks/check_docs.py commit|merge
 """
+
 import os
 import re
 import subprocess
@@ -76,8 +77,11 @@ def finished(text):
 
 
 def partner(path):
-    return path.replace("_requirements.md", "_design.md") if path.endswith("_requirements.md") \
+    return (
+        path.replace("_requirements.md", "_design.md")
+        if path.endswith("_requirements.md")
         else path.replace("_design.md", "_requirements.md")
+    )
 
 
 def documents(paths):

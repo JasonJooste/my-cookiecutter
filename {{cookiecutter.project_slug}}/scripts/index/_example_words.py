@@ -2,6 +2,7 @@
 
 Word count and title of each markdown or text file.
 """
+
 PATTERNS = ["*.md", "*.txt"]
 COLUMNS = ["words", "title"]
 

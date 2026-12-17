@@ -17,6 +17,7 @@ the home directory in their sidebar, but leave out any below a hidden
 directory. bindfs can't take x-gvfs-hide (libfuse 2 rejects x- options), and
 that option only works through mount(8) and fstab, which need sudo.
 """
+
 import json
 import os
 import re
@@ -81,8 +82,9 @@ def is_mounted(point):
 
 
 def tracked(point):
-    out = subprocess.run(["git", "-C", BASE_DIR, "ls-files", "--", point],
-                         capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["git", "-C", BASE_DIR, "ls-files", "--", point], capture_output=True, text=True, check=True
+    ).stdout
     return bool(out.strip())
 
 

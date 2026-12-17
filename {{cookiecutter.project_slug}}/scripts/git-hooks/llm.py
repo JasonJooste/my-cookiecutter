@@ -8,6 +8,7 @@ $LLM_COMMAND if set, else `git config llm.command`, else `claude -p`. For exampl
 
 Usage: python3 scripts/git-hooks/llm.py < prompt.txt
 """
+
 import os
 import shlex
 import subprocess
@@ -21,9 +22,10 @@ class Error(Exception):
 
 
 def command():
-    configured = os.environ.get("LLM_COMMAND") or subprocess.run(
-        ["git", "config", "--get", "llm.command"], capture_output=True, text=True
-    ).stdout.strip()
+    configured = (
+        os.environ.get("LLM_COMMAND")
+        or subprocess.run(["git", "config", "--get", "llm.command"], capture_output=True, text=True).stdout.strip()
+    )
     return shlex.split(configured or DEFAULT)
 
 
@@ -34,7 +36,7 @@ def ask(prompt):
     try:
         result = subprocess.run(cmd, input=prompt, capture_output=True, text=True, env=env)
     except FileNotFoundError:
-        raise Error(f"{cmd[0]} not found: install it, or set llm.command (see {__file__})")
+        raise Error(f"{cmd[0]} not found: install it, or set llm.command (see {__file__})") from None
     if result.returncode:
         raise Error(f"{shlex.join(cmd)} failed ({result.returncode}): {result.stderr.strip()[-500:]}")
     return result.stdout
