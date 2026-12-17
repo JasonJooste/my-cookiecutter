@@ -4,7 +4,8 @@
 Usage: mounts.py configure|mount|unmount|status
 
 configure asks for each mount point (a directory under data/raw/, e.g. data/raw/diary)
-and the directory to mount there, and writes them to mounts.toml. That file
+and the directory to mount there, and writes them to mounts.toml. Tab completes paths
+at both prompts. That file
 and the mount points are machine-specific, so both go in .git/info/exclude:
 they never reach a commit, and nothing about them is pushed upstream.
 
@@ -18,6 +19,7 @@ directory. bindfs can't take x-gvfs-hide (libfuse 2 rejects x- options), and
 that option only works through mount(8) and fstab, which need sudo.
 """
 
+import glob
 import json
 import os
 import re
@@ -28,6 +30,11 @@ import tomllib
 from pathlib import Path
 
 from repo import BASE_DIR, RAW, RAW_DIR
+
+try:
+    import readline
+except ImportError:  # not on every platform: prompts just don't complete
+    readline = None
 
 CONFIG = BASE_DIR / "mounts.toml"
 EXCLUDE = BASE_DIR / ".git" / "info" / "exclude"
@@ -113,8 +120,36 @@ def check_point(point, others):
     return None
 
 
-def ask(prompt, default=""):
-    answer = input(f"{prompt} [{default}]: " if default else f"{prompt}: ").strip()
+def path_completer(base):
+    """A readline completer for paths relative to base (or absolute, or starting with ~). It keeps
+    what was typed, ~ included, and ends directories with /. Hidden entries only once . is typed."""
+
+    def complete(text, state):
+        expanded = os.path.expanduser(text)
+        root = expanded if os.path.isabs(expanded) else os.path.join(base, expanded)
+        show_hidden = os.path.basename(expanded).startswith(".")
+        options = []
+        for path in sorted(glob.glob(glob.escape(root) + "*")):
+            if os.path.basename(path).startswith(".") and not show_hidden:
+                continue
+            options.append(text + path[len(root) :] + ("/" if os.path.isdir(path) else ""))
+        return options[state] if state < len(options) else None
+
+    return complete
+
+
+def ask(prompt, default="", complete=None):
+    """A line typed at the terminal, or default if it's empty. complete: a readline completer for Tab."""
+    if readline:
+        readline.set_completer(complete)
+        readline.set_completer_delims(" \t\n")  # a path is one word, slashes included
+        # macOS's Python uses libedit, which binds keys its own way
+        readline.parse_and_bind("bind ^I rl_complete" if "libedit" in (readline.__doc__ or "") else "tab: complete")
+    try:
+        answer = input(f"{prompt} [{default}]: " if default else f"{prompt}: ").strip()
+    finally:
+        if readline:
+            readline.set_completer(None)
     return answer or default
 
 
@@ -125,14 +160,14 @@ def configure():
             mounts[point] = source
     print("Add mounts. Leave the mount point blank to finish.")
     while True:
-        point = ask("Mount point under data/raw/ (e.g. data/raw/diary)").strip("/")
+        point = ask("Mount point under data/raw/ (e.g. data/raw/diary)", complete=path_completer(BASE_DIR)).strip("/")
         if not point:
             break
         point = os.path.normpath(point)
         if problem := check_point(point, mounts):
             print(f"  {point} {problem}")
             continue
-        source = Path(ask("Directory to mount there")).expanduser().resolve()
+        source = Path(ask("Directory to mount there", complete=path_completer(os.getcwd()))).expanduser().resolve()
         if not source.is_dir():
             print(f"  {source} is not a directory")
             continue

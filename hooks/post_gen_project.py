@@ -44,7 +44,8 @@ if SOFTWARE:
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     for path in ["data", "notebooks"]:
         shutil.rmtree(path)
-    for path in [".gitattributes", "tests/conftest.py", "tests/test_build.py", "tests/test_examples.py"]:
+    for path in [".gitattributes", "tests/conftest.py", "tests/test_build.py", "tests/test_examples.py",
+                 "tests/test_mounts.py"]:
         pathlib.Path(path).unlink()
     claude = pathlib.Path(".claude/settings.json")
     config = json.loads(claude.read_text())
