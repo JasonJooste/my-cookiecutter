@@ -167,9 +167,15 @@ skip the check with `--no-verify` if you're sure. The phase is read from the bra
 names have no `-` in them. Merges made outside git on this machine, such as on GitHub, aren't
 checked.
 
-The model is any command that reads a prompt on stdin and prints the answer: `claude -p` by
-default. To use another one, set `git config llm.command "<command>"` (or `$LLM_COMMAND`); the
-docstring of `scripts/git-hooks/llm.py` has examples.
+The model is called through [llm](https://llm.datasette.io), installed into `.venv` by `make venv`,
+which reaches OpenAI, Anthropic, Gemini, local models and more through plugins, so the checks don't
+depend on one provider. Add the provider's plugin with `uv add --dev llm-<provider>` and set its key
+with `.venv/bin/llm keys set <provider>`. `git config docs.checkModel <model>` picks the model for
+the document checks and `docs.reviewModel` the one reviewing changes to them; empty, they use llm's
+default model. The reviewer works best on a different model, or provider, from the coding agent's,
+so it doesn't share its blind spots. `git config llm.command "<command>"` uses any other command
+that reads a prompt on stdin and prints the answer instead. The docstring of
+`scripts/git-hooks/llm.py` has the details.
 
 ## Project-specific rules
 

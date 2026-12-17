@@ -11,7 +11,8 @@ merge:  a merge into a phase branch or main is checked against the vision and th
         skipped.
 
 Exits 1, stopping the commit or merge, when the model reports a problem or can't be asked.
-The user can skip the checks with --no-verify. The model is set in llm.py.
+The user can skip the checks with --no-verify. The model (git config docs.checkModel) is called
+through llm.py.
 
 Usage: python3 scripts/git-hooks/check_docs.py commit|merge
 """
