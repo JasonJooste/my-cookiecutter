@@ -4,10 +4,12 @@
 
 ## Layout
 - `raw/`: source data, only ever read. Small files are tracked in git; the rest are bind-mounted read-only from outside the repo (`scripts/mounts.py`): each mount point is a symlink to the mount in `.mounts/`. Never write, move or delete anything in it.
-- `clean/`: built by `make clean-data`, never edited by hand. It mirrors `raw/`: a file claimed by a cleaner in `scripts/clean/` is rewritten, everything else is a symlink back to `raw/`. `clean/.sources.csv` maps each file to its raw source.
-- `processing/`: every other generated output, one directory per step. `processing/index/` describes everything in `clean/`.
+- `external/`: third-party data, downloaded by `make external`, one directory per source in `scripts/download/`. Never edited by hand: a fix is a cleaner, as for `raw/`. Each source is downloaded once; deleting its directory downloads it again. `make clean` spares it.
+- `clean/`: built by `make clean-data`, never edited by hand. It mirrors `raw/`, and `external/` as `clean/external/`: a file claimed by a cleaner in `scripts/clean/` is rewritten, everything else is a symlink back to its source. `clean/.sources.csv` maps each file to its source.
+- `interim/`: the intermediate outputs between `clean/` and `product/`, one directory per step. `interim/index/` describes everything in `clean/`.
+- `product/`: the final outputs, what the project exists to make, one directory per output.
 - `scripts/`: one script per step, each run by a make target. Docstring first, with a `Usage:` line.
-- `scripts/clean/`, `scripts/index/`: cleaners and indexers, picked up by file name (see the docstrings of `build_clean.py` and `build_index.py`; `_example*.py` show the shape).
+- `scripts/download/`, `scripts/clean/`, `scripts/index/`: download sources, cleaners and indexers, picked up by file name (see the docstrings of `build_external.py`, `build_clean.py` and `build_index.py`; `_example*.py` show the shape).
 - `settings.yaml`: the default settings, read by `scripts/settings.py` (see Conventions).
 - `docs/`: the vision SRS and SDD (`vision_requirements.md`, `vision_design.md`), one requirements and design pair per phase in `docs/branches/` (`<phase>_requirements.md`, `<phase>_design.md`), the vendored templates in `docs/des_req_templates/`, and how to use the files the user edits by hand: input formats, review tools.
 
@@ -16,14 +18,15 @@
 
 ## Conventions
 - The Makefile is the entry point. Every output has a target, and the header comment lists each output, what it's made from and its target: keep it current.
-- Read from `clean/`, never from `raw/` directly; only cleaners read `raw/`.
-- A fix to raw data is a cleaner, not an edit to the raw file. `clean/` is for cheap per-file fixes; anything slow or that combines files belongs in `processing/`.
-- Things that are slow or costly to regenerate (downloads, paid APIs, hours of compute) and files holding the user's answers go in `KEEP`, so `make clean` spares them. `make purge` removes everything.
+- Read from `clean/`, never from `raw/` or `external/` directly; only cleaners read them. Paths come from `scripts/repo.py` (`CLEAN`, `INTERIM`, `PRODUCT`...).
+- A fix to raw or downloaded data is a cleaner, not an edit to the file. `clean/` is for cheap per-file fixes; anything slow or that combines files is a step writing to `interim/<step>/`, and a final output goes in `product/<output>/`.
+- Third-party data that can be downloaded is a source in `scripts/download/`, never a file someone fetches by hand into `raw/`.
+- Things in `interim/` or `product/` that are slow or costly to regenerate (paid APIs, hours of compute) and files holding the user's answers go in `KEEP`, so `make clean` spares them. `make purge` removes everything, downloads included.
 - Write each output under a temporary name and rename it, so an interrupted run leaves nothing half-written. Long steps skip what's already done, so they can simply be rerun.
 - Pin Python packages in `requirements.txt` and list system packages in `apt-requirements.txt`, each with a comment saying which target needs it.
 - Settings are managed with pydantic-settings in `scripts/settings.py`: each one is a typed field there, and its default is in `settings.yaml`, with a comment saying what it's for. Scripts read them with `from settings import settings`, never with their own constants, `argparse` defaults, `os.environ` or config files. To add one, add the field and its default in the same commit. `SETTINGS_<NAME>=<value>` overrides one for a run.
 {% if cookiecutter.ml %}
-- Every script that trains a model does it inside `start_run()` from `scripts/tracking.py`, which logs it to MLflow with the settings under `mlflow:` in `settings.yaml`: autolog records params, metrics and the model; log anything else with `mlflow.log_*`. Don't write models to files of your own. Runs go to `processing/mlflow/` (in `KEEP`) unless `mlflow.tracking_uri` names a server; `make mlflow-ui` browses them.
+- Every script that trains a model does it inside `start_run()` from `scripts/tracking.py`, which logs it to MLflow with the settings under `mlflow:` in `settings.yaml`: autolog records params, metrics and the model; log anything else with `mlflow.log_*`. Don't write models to files of your own. Runs go to `interim/mlflow/` (in `KEEP`) unless `mlflow.tracking_uri` names a server; `make mlflow-ui` browses them.
 {% endif %}
 - Secrets never go on a command line (visible in `ps`), in the repo or in `settings.yaml`. Each one is a `SecretStr | None = None` field in `scripts/settings.py`, which reads it from the system keyring (service `secrets`, the field name as the username), or from `~/.secrets/<field>` where there's no keyring. The user stores one with `make secret`, which is interactive: it asks for the name and the value, and adds a new secret's field to `settings.py` itself; never read, print or log a secret's value yourself, and don't try to get around the deny rules that block it.
 - Hidden files are ignored throughout.

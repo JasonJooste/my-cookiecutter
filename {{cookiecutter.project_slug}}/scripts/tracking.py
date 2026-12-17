@@ -15,13 +15,14 @@ In a training script, open a run around the training:
                                                # a model autolog doesn't cover, or log_models: false
 
 The settings are under mlflow: in settings.yaml. With no tracking_uri, runs go to the local
-store in processing/mlflow/: a SQLite database (mlflow.db) and the artifacts, models included
+store in interim/mlflow/: a SQLite database (mlflow.db) and the artifacts, models included
 (artifacts/). It's in KEEP, so make clean spares it; make purge removes it. A tracking server's
 password or token are read like any secret (scripts/settings.py), never from settings.yaml.
 
 Each run is tagged with the git commit (git_commit) and whether the tree had uncommitted
 changes (git_dirty), and the whole of the settings (secrets masked) as settings.json.
 """
+
 import os
 import subprocess
 import sys
@@ -29,10 +30,10 @@ from contextlib import contextmanager
 
 import mlflow
 
-from repo import BASE_DIR
+from repo import BASE_DIR, INTERIM
 from settings import settings
 
-STORE = BASE_DIR / "processing/mlflow"
+STORE = INTERIM / "mlflow"
 LOCAL_URI = f"sqlite:///{STORE / 'mlflow.db'}"
 ARTIFACTS = STORE / "artifacts"
 
@@ -79,10 +80,12 @@ def start_run(name, **kwargs):
     """mlflow.start_run, set up from settings.yaml. kwargs go to mlflow.start_run (tags, nested...)."""
     configure()
     with mlflow.start_run(run_name=name, **kwargs) as run:
-        mlflow.set_tags({
-            "git_commit": git("rev-parse", "HEAD"),
-            "git_dirty": "true" if git("status", "--porcelain") else "false",
-        })
+        mlflow.set_tags(
+            {
+                "git_commit": git("rev-parse", "HEAD"),
+                "git_dirty": "true" if git("status", "--porcelain") else "false",
+            }
+        )
         mlflow.log_dict(settings.model_dump(mode="json"), "settings.json")
         yield run
 
@@ -93,12 +96,23 @@ def ui():
     STORE.mkdir(parents=True, exist_ok=True)
     port = settings.mlflow.ui_port
     print(f"MLflow UI at http://127.0.0.1:{port} (Ctrl-C to stop)")
-    os.execv(sys.executable, [
-        sys.executable, "-m", "mlflow", "ui",
-        "--backend-store-uri", LOCAL_URI,
-        "--default-artifact-root", ARTIFACTS.as_uri(),
-        "--host", "127.0.0.1", "--port", str(port),
-    ])
+    os.execv(
+        sys.executable,
+        [
+            sys.executable,
+            "-m",
+            "mlflow",
+            "ui",
+            "--backend-store-uri",
+            LOCAL_URI,
+            "--default-artifact-root",
+            ARTIFACTS.as_uri(),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+    )
 
 
 if __name__ == "__main__":

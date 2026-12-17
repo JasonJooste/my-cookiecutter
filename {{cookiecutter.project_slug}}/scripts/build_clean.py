@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Build clean/ from raw/: cleaned copies of the files a cleaner claims, symlinks to the rest.
+"""Build clean/ from raw/ and external/: cleaned copies of the files a cleaner claims, symlinks to the rest.
 
 Usage: build_clean.py
 
 Cleaners are the modules in scripts/clean/ whose names don't start with _
 (those are helpers they can import). Each one has
 
-  PATTERNS = ["stories/*.md"]   the raw files it claims, relative to raw/
+  PATTERNS = ["stories/*.md"]   the raw files it claims, relative to raw/; downloads
+                                are external/<source>/..., e.g. "external/countries/*.csv"
   def clean(src, dst):          writes the cleaned file dst from the raw file src
 
 and optionally
@@ -14,15 +15,19 @@ and optionally
   def dest(rel):                where the result goes, relative to clean/, if not rel
   DROP = True                   in place of clean(): leave the files it claims out
 
+external/ (third-party downloads, from build_external.py) is read as if it were
+raw/external/, so clean/external/ mirrors it; raw/ can't have an external/ of its own.
+
 Patterns ignore case, and * matches across /. A file claimed by two cleaners is
 an error. A cleaned file is rebuilt when it's older than its raw file, its
-cleaner or a helper. Anything in clean/ that raw/ no longer accounts for is
-removed, and clean/.sources.csv records where each file came from, for the index.
+cleaner or a helper. Anything in clean/ that raw/ and external/ no longer account
+for is removed, and clean/.sources.csv records where each file came from, for the index.
 
 Refuses to run while a mount in mounts.toml is down, as clean/ would lose
 everything from it, or while a raw path has whitespace, which make can't
 handle: it says how to rename them with scripts/rename_spaces.py.
 """
+
 import csv
 import os
 import re
@@ -31,10 +36,30 @@ import sys
 import traceback
 
 from mounts import load, unmounted
-from repo import BASE_DIR, CLEAN, RAW, edited, load_plugins, matches, visible_files
+from repo import BASE_DIR, CLEAN, EXTERNAL, RAW, edited, load_plugins, matches, visible_files
 
 CLEANERS = BASE_DIR / "scripts/clean"
 SOURCES = CLEAN / ".sources.csv"
+
+
+def source(rel):
+    """The repo path of a source file: raw/<rel>, or rel itself for a download in external/."""
+    return rel if rel.startswith("external/") else f"raw/{rel}"
+
+
+def source_path(rel):
+    """Where a source file is: in raw/, or in external/ for a download."""
+    return EXTERNAL / rel.removeprefix("external/") if rel.startswith("external/") else RAW / rel
+
+
+def sources():
+    """Every source file, relative to raw/, with external/'s as external/<path>."""
+    if (RAW / "external").exists():
+        sys.exit("raw/external would clash with the downloads in external/, which clean/external/ mirrors: rename it")
+    files = visible_files(RAW)
+    if EXTERNAL.is_dir():
+        files += [f"external/{rel}" for rel in visible_files(EXTERNAL)]
+    return files
 
 
 def check_names(files):
@@ -42,6 +67,12 @@ def check_names(files):
     spaced = [rel for rel in files if re.search(r"\s", rel)]
     if not spaced:
         return
+    downloads = [rel for rel in spaced if rel.startswith("external/")]
+    if downloads:
+        sys.exit(
+            f"{len(downloads)} downloaded path(s) have whitespace, which make can't handle; have the"
+            " source in scripts/download/ name them without it:\n  " + "\n  ".join(downloads[:10])
+        )
     mounts = load()
     dirs = set()
     for rel in spaced:
@@ -50,8 +81,11 @@ def check_names(files):
         dirs.add(mounts[point] if point else "raw")
     shown = [f"raw/{rel}" for rel in spaced[:10]] + [f"... and {len(spaced) - 10} more"] * (len(spaced) > 10)
     command = "python3 scripts/rename_spaces.py " + " ".join(shlex.quote(d) for d in sorted(dirs))
-    sys.exit(f"{len(spaced)} raw path(s) have whitespace, which make can't handle:\n  " + "\n  ".join(shown)
-             + f"\nSee what renaming them would do (nothing changes without --apply):\n  {command}")
+    sys.exit(
+        f"{len(spaced)} raw path(s) have whitespace, which make can't handle:\n  "
+        + "\n  ".join(shown)
+        + f"\nSee what renaming them would do (nothing changes without --apply):\n  {command}"
+    )
 
 
 def check(cleaners):
@@ -63,12 +97,12 @@ def check(cleaners):
 def plan(cleaners):
     """{dest: (rel, cleaner)} for every file clean/ should hold; cleaner is "" for a symlink."""
     planned, problems = {}, []
-    files = visible_files(RAW)
+    files = sources()
     check_names(files)
     for rel in files:
         claims = [name for name, m in cleaners.items() if matches(rel, m.PATTERNS)]
         if len(claims) > 1:
-            problems.append(f"raw/{rel} is claimed by {' and '.join(claims)}")
+            problems.append(f"{source(rel)} is claimed by {' and '.join(claims)}")
             continue
         name = claims[0] if claims else ""
         module = cleaners.get(name)
@@ -76,10 +110,10 @@ def plan(cleaners):
             continue
         dest = module.dest(rel) if hasattr(module, "dest") else rel
         if re.search(r"\s", dest):
-            problems.append(f"{name}.dest() gives raw/{rel} a name with whitespace: {dest}")
+            problems.append(f"{name}.dest() gives {source(rel)} a name with whitespace: {dest}")
             continue
         if dest in planned:
-            problems.append(f"clean/{dest} would come from both raw/{planned[dest][0]} and raw/{rel}")
+            problems.append(f"clean/{dest} would come from both {source(planned[dest][0])} and {source(rel)}")
             continue
         planned[dest] = (rel, name)
     if problems:
@@ -134,7 +168,7 @@ def write_sources(planned):
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["file", "source", "cleaner"])
         for dest, (rel, name) in sorted(planned.items()):
-            writer.writerow([f"clean/{dest}", f"raw/{rel}", name])
+            writer.writerow([f"clean/{dest}", source(rel), name])
 
 
 def main():
@@ -151,7 +185,7 @@ def main():
     cleaned = linked = 0
     failed = []
     for dest, (rel, name) in planned.items():
-        src, dst = RAW / rel, CLEAN / dest
+        src, dst = source_path(rel), CLEAN / dest
         if not name:
             linked += link(src, dst)
             continue
@@ -160,9 +194,9 @@ def main():
                 print(f"{name}: clean/{dest}")
                 cleaned += 1
         except Exception:
-            print(f"{name} failed on raw/{rel}:", file=sys.stderr)
+            print(f"{name} failed on {source(rel)}:", file=sys.stderr)
             traceback.print_exc()
-            failed.append(f"raw/{rel}")
+            failed.append(source(rel))
     for rel in prune(planned):
         print(f"removed stale clean/{rel}")
     write_sources(planned)

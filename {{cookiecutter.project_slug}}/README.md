@@ -7,7 +7,7 @@
 ```
 make apt       # system packages (asks for sudo only if some are missing)
 make mounts    # where each raw data directory lives on this machine
-make           # mount, clean and index
+make           # download, mount, clean and index
 make help      # what the pipeline builds, and the target for each output
 ```
 
@@ -18,7 +18,9 @@ Settings are managed with [pydantic-settings](https://docs.pydantic.dev/latest/c
 Secrets are read from the system keyring: `make secret` stores one. It asks which secret (adding a new one to `settings.py`) and then its value, without showing it, so nothing goes on the command line or into your shell history. Where there's no keyring (SSH, cron, containers), put it in `~/.secrets/<name>` instead, with `chmod 600`.
 
 {% if cookiecutter.ml %}
-Training runs are logged with [MLflow](https://mlflow.org): parameters, metrics and the model, to `processing/mlflow/` by default (`make mlflow-ui` to browse them), or to a tracking server set in `settings.yaml`. See `scripts/tracking.py`.
+Training runs are logged with [MLflow](https://mlflow.org): parameters, metrics and the model, to `interim/mlflow/` by default (`make mlflow-ui` to browse them), or to a tracking server set in `settings.yaml`. See `scripts/tracking.py`.
 
 {% endif %}
-`make clean` removes what's quick to rebuild; `make purge` removes all generated output. See `CLAUDE.md` for the layout and conventions.
+Data flows from `raw/` (yours) and `external/` (downloaded by `make external`) through `clean/` and `interim/` to the final outputs in `product/`.
+
+`make clean` removes what's quick to rebuild; `make purge` removes all generated output, downloads included. See `CLAUDE.md` for the layout and conventions.

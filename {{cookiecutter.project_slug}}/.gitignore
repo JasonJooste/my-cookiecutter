@@ -1,6 +1,10 @@
 # Build output (make rebuilds it)
 /clean/
-/processing/
+/interim/
+/product/
+
+# Downloaded third-party data (make external)
+/external/
 
 # Python virtual environment (make venv)
 /.venv/

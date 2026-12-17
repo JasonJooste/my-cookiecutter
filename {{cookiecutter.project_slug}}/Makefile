@@ -2,12 +2,17 @@
 #
 #   raw/...                    source data, only ever read: small files tracked in git,
 #                              the rest mounted read-only from outside the repo
-#     -> clean/...             the same tree, ready to use: what a cleaner in scripts/clean/
-#                              claims is rewritten, the rest are symlinks to raw/  (make clean-data)
-#     -> processing/index/files.csv, <indexer>.csv: every file in clean/, where it came
+#   external/<source>/...      third-party data, downloaded by scripts/download/<source>.py
+#                              once, then kept                                    (make external)
+#     -> clean/...             raw/ and external/ (as clean/external/), ready to use: what a
+#                              cleaner in scripts/clean/ claims is rewritten, the rest are
+#                              symlinks to the source                             (make clean-data)
+#     -> interim/index/files.csv, <indexer>.csv: every file in clean/, where it came
 #                              from, and what's in it, from scripts/index/        (make index)
+#     -> product/...           the final outputs, what the project is for
 #
 #   Add a line here for each output: what it's made from, and its make target.
+#   Steps along the way write to interim/<step>/; the final outputs go in product/.
 #
 #   Raw data kept outside the repo is bind-mounted read-only at the paths in
 #   mounts.toml (make mounts to set up, make mount / unmount): each raw/ mount
@@ -22,14 +27,14 @@
 #   or from ~/.secrets/<name> where there's no keyring.
 #
 {% if cookiecutter.ml %}
-#   processing/mlflow/         MLflow's local store: each training run's params, metrics and
+#   interim/mlflow/            MLflow's local store: each training run's params, metrics and
 #                              model (scripts/tracking.py; make mlflow-ui to browse it). In KEEP.
 #
 {% endif %}
 #   make hooks turns on the git hooks that check the SRS and SDD (see CONTRIBUTING.md).
 #
-#   make clean removes what's quick to rebuild. make purge removes everything,
-#   including the slow outputs and your answers in processing/, listed in KEEP.
+#   make clean removes what's quick to rebuild: clean/, interim/ and product/, but not
+#   what KEEP lists or the downloads in external/. make purge removes all of it.
 #
 # Hidden files are ignored throughout. Names have no whitespace, raw/ included:
 # make can't handle it. scripts/rename_spaces.py renames raw data at its source.
@@ -44,7 +49,7 @@ endif
 VENV := .venv
 PY   := $(VENV)/bin/python
 
-.PHONY: all help hooks venv apt mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} clean-data index clean purge
+.PHONY: all help hooks venv apt mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
 .DELETE_ON_ERROR:
 
 all: index
@@ -99,27 +104,31 @@ secret: | $(VENV)/.installed
 	@$(PY) scripts/settings.py store-secret
 
 {% if cookiecutter.ml %}
-# Browse the training runs and models in processing/mlflow/
+# Browse the training runs and models in interim/mlflow/
 mlflow-ui: | $(VENV)/.installed
 	@$(PY) scripts/tracking.py ui
 
 {% endif %}
+# Always run: the script skips sources already downloaded
+external: | $(VENV)/.installed
+	@$(PY) scripts/build_external.py
+
 # Always run: the script itself skips what's up to date
-clean-data: | $(VENV)/.installed
+clean-data: external | $(VENV)/.installed
 	@$(PY) scripts/build_clean.py
 
 # Always run after clean-data: rows for unchanged files are reused
 index: clean-data
-	@$(PY) scripts/build_index.py processing/index
+	@$(PY) scripts/build_index.py interim/index
 
-# Outputs in processing/ that clean keeps: slow to regenerate, or your answers
-KEEP :={% if cookiecutter.ml %} mlflow{% endif %}
+# Outputs make clean keeps, as paths in interim/ or product/: slow to regenerate, or your answers
+KEEP :={% if cookiecutter.ml %} interim/mlflow{% endif %}
 
 
 clean:
 	rm -rf clean
-	find processing -mindepth 1 -maxdepth 1 $(KEEP:%=-not -name %) -exec rm -rf {} + 2>/dev/null || true
+	find interim product -mindepth 1 -maxdepth 1 $(KEEP:%=-not -path %) -exec rm -rf {} + 2>/dev/null || true
 
-# Remove everything, kept outputs included
+# Remove everything, kept outputs and downloads included
 purge:
-	rm -rf clean processing
+	rm -rf clean interim product external

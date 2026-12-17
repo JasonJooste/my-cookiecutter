@@ -3,6 +3,7 @@
     "deny": [
       "Edit(raw/**)",
       "Edit(clean/**)",
+      "Edit(external/**)",
       "Edit(.mounts/**)",
       "Edit(.claude/**)",
       "Bash(*rename_spaces.py*--apply*)",

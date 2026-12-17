@@ -1,4 +1,5 @@
 """Paths and helpers shared by the scripts."""
+
 import importlib.util
 import os
 import sys
@@ -7,7 +8,10 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW = BASE_DIR / "raw"
+EXTERNAL = BASE_DIR / "external"
 CLEAN = BASE_DIR / "clean"
+INTERIM = BASE_DIR / "interim"
+PRODUCT = BASE_DIR / "product"
 
 
 def visible_files(root):
