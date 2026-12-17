@@ -5,9 +5,10 @@ by make venv: one command for OpenAI, Anthropic, Gemini, local models through Ol
 each through a plugin, so the checks don't depend on any one provider. To set it up:
   uv add --dev llm-anthropic               the provider's plugin, once per project (OpenAI needs none;
                                            llm-gemini, llm-ollama... for others), then make venv
-  .venv/bin/llm keys set anthropic         its API key, once per machine. llm keeps it in its own
-                                           keys.json (llm keys path), outside the repo; or set the
-                                           provider's environment variable, e.g. ANTHROPIC_API_KEY
+  make llm-key                             its API key, once per machine, into the system keyring
+                                           (llm_keyring.py), so it isn't kept in plain text. Without
+                                           a keyring, llm's own: .venv/bin/llm keys set anthropic
+                                           (keys.json), or the provider's variable (ANTHROPIC_API_KEY)
   .venv/bin/llm models default <model>     the model used when none is set below (llm models lists them)
 
 Each kind of check can use its own model, set per clone with git config (empty: llm's default):
@@ -32,6 +33,9 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 VENV_LLM = BASE_DIR / ".venv/bin/llm"
+VENV_PYTHON = BASE_DIR / ".venv/bin/python"
+# Runs llm in .venv's Python with its key from the keyring
+KEYRING_RUNNER = Path(__file__).resolve().with_name("llm_keyring.py")
 MODEL_KEYS = {"check": "docs.checkModel", "review": "docs.reviewModel"}
 
 
@@ -48,9 +52,12 @@ def command(kind="check"):
     configured = os.environ.get("LLM_COMMAND") or git_config("llm.command")
     if configured:
         return shlex.split(configured)
-    llm = str(VENV_LLM) if VENV_LLM.exists() else shutil.which("llm") or "llm"
+    if VENV_LLM.exists():
+        cmd = [str(VENV_PYTHON), str(KEYRING_RUNNER), "run"]
+    else:
+        cmd = [shutil.which("llm") or "llm"]  # an llm outside the project: its own keys
     # --no-log: llm would otherwise keep every prompt, documents and diffs included, in its own database
-    cmd = [llm, "--no-log"]
+    cmd += ["--no-log"]
     if model := git_config(MODEL_KEYS[kind]):
         cmd += ["-m", model]
     return cmd

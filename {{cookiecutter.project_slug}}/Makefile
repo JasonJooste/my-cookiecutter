@@ -38,7 +38,8 @@
 #   overrides one for a run.
 {% endif %}
 #   Secrets are read from the system keyring (make secret asks for one and stores it),
-#   or from ~/.secrets/<name> where there's no keyring.
+#   or from ~/.secrets/<name> where there's no keyring. make llm-key stores the doc checks' API key
+#   for llm (scripts/git-hooks/llm.py) in the keyring too.
 #
 {% if cookiecutter.ml %}
 #   data/interim/mlflow/       MLflow's local store: each training run's params, metrics and
@@ -64,7 +65,7 @@
 
 # Mount any raw data that isn't mounted yet, before anything looks for it.
 # A failure doesn't stop make, so targets that don't need it still build.
-ifeq ($(filter help hooks approve-docs venv lint format test mounts mount unmount mount-status apt secret{% if cookiecutter.ml %} mlflow-ui{% endif %},$(MAKECMDGOALS)),)
+ifeq ($(filter help hooks approve-docs venv lint format test mounts mount unmount mount-status apt secret llm-key{% if cookiecutter.ml %} mlflow-ui{% endif %},$(MAKECMDGOALS)),)
 $(shell python3 scripts/mounts.py mount >&2)
 endif
 
@@ -79,9 +80,9 @@ VENV := .venv
 PY   := $(VENV)/bin/python
 
 {% if cookiecutter.kind == "data" %}
-.PHONY: all help hooks approve-docs venv apt lint format test mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
+.PHONY: all help hooks approve-docs venv apt lint format test mounts mount unmount mount-status secret llm-key{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
 {% else %}
-.PHONY: all help hooks approve-docs venv apt lint format test secret clean purge
+.PHONY: all help hooks approve-docs venv apt lint format test secret llm-key clean purge
 {% endif %}
 .DELETE_ON_ERROR:
 
@@ -177,6 +178,11 @@ secret: | $(VENV)/.installed
 {% else %}
 	@$(PY) -m {{ cookiecutter.project_slug }}.settings store-secret
 {% endif %}
+
+# Store the API key of the doc checks' model (llm) in the system keyring. It asks which key, and
+# its value, unseen.
+llm-key: | $(VENV)/.installed
+	@$(PY) scripts/git-hooks/llm_keyring.py set-key
 
 {% if cookiecutter.ml %}
 # Browse the training runs and models in data/interim/mlflow/

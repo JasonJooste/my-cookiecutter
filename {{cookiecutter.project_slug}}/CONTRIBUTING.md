@@ -180,8 +180,9 @@ checked.
 
 The model is called through [llm](https://llm.datasette.io), installed into `.venv` by `make venv`,
 which reaches OpenAI, Anthropic, Gemini, local models and more through plugins, so the checks don't
-depend on one provider. Add the provider's plugin with `uv add --dev llm-<provider>` and set its key
-with `.venv/bin/llm keys set <provider>`. `git config docs.checkModel <model>` picks the model for
+depend on one provider. Add the provider's plugin with `uv add --dev llm-<provider>` and store its
+key in the system keyring with `make llm-key` (without a keyring: `.venv/bin/llm keys set
+<provider>`, which keeps it in plain text). `git config docs.checkModel <model>` picks the model for
 the document checks and `docs.reviewModel` the one reviewing changes to them; empty, they use llm's
 default model. The reviewer works best on a different model, or provider, from the coding agent's,
 so it doesn't share its blind spots. `git config llm.command "<command>"` uses any other command
