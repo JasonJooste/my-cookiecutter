@@ -12,6 +12,7 @@
   },
   "_copy_without_render": [
     "scripts/*",
+    "notebooks/*",
     ".claude/*",
     "docs/des_req_templates/*"
   ]

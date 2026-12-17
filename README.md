@@ -13,7 +13,9 @@ The generated project has:
 - `interim/`: intermediate outputs, one directory per step. `interim/index/files.csv` lists every file in `clean/` with its source, cleaner, size and mtime. Each indexer in `scripts/index/` adds its own CSV, rebuilt only for changed files.
 - `product/`: the final outputs.
 - `make clean` for what's quick to rebuild, `make purge` for everything, including the outputs listed in `KEEP` and the downloads.
-- `make venv` and `make apt` set up dependencies from `requirements.txt` and `apt-requirements.txt`.
+- Python packages managed with uv: pinned in `pyproject.toml`, locked in `uv.lock`, installed into `.venv` by `make venv`, which also puts `scripts/` on the venv's path. `make apt` installs the system packages in `apt-requirements.txt`.
+- `make lint` and `make format` (ruff, configured in `pyproject.toml`), and `make test` (pytest), with tests of the examples and the build steps in `tests/`.
+- `notebooks/` for exploring, named the Cookiecutter Data Science way (`1.0-jqp-description.ipynb`). `make hooks` sets up nbstripout as a git filter, so outputs never get committed.
 - Settings managed with pydantic-settings: the defaults in `settings.yaml`, each one's type in `scripts/settings.py`, which every script imports. `SETTINGS_<NAME>` environment variables override them. Secrets (`SecretStr` fields) come from the system keyring (`make secret` asks which one, adds a new one's field to `settings.py`, and prompts for the value without showing it, so nothing reaches shell history) or, where there's no keyring, from `~/.secrets/<name>`; Claude is denied reading either.
 - If you answer yes to "Will it train ML models?": MLflow tracking for training runs (`scripts/tracking.py`): `with start_run(name):` logs params, metrics and the model with autolog, to a local SQLite store in `interim/mlflow/` (in `KEEP`; `make mlflow-ui` browses it) or to the server in `settings.yaml`, whose defaults are under `mlflow:`. Each run also records the git commit, whether the tree was dirty and the settings.
 - `make help` prints the pipeline comment at the top of the Makefile.

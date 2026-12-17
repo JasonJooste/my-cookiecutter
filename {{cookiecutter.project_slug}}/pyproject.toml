@@ -1,0 +1,40 @@
+[project]
+name = "{{ cookiecutter.project_slug }}"
+version = "0.1.0"
+description = "{{ cookiecutter.description }}"
+requires-python = ">=3.12"
+# Installed into .venv by `make venv` (uv sync), with every indirect dependency pinned in uv.lock.
+# Pin each one and say which target needs it; commit uv.lock with it.
+dependencies = [
+    "pydantic-settings[yaml]==2.16.3",  # every target: scripts/settings.py reads settings.yaml
+    "pyyaml==6.0.3",                    # for pydantic-settings' yaml support
+    "keyring==25.7.0",                  # every target: scripts/settings.py reads secrets from the system keyring
+{% if cookiecutter.ml %}
+    "mlflow==3.18.0",                   # training targets: scripts/tracking.py logs runs and models
+{% endif %}
+]
+
+# Tools for working on the project, not for building its outputs. uv sync installs them too.
+[dependency-groups]
+dev = [
+    "ruff==0.17.6",                     # make lint, make format
+    "pytest==9.2.0",                    # make test
+    "nbstripout==0.9.2",                # the git filter that strips notebook outputs (make hooks)
+    "ipykernel==7.4.0",                 # runs notebooks/ in .venv (pick it as the kernel)
+]
+
+[tool.uv]
+package = false                         # scripts, not an installable package
+
+[tool.ruff]
+line-length = 120
+src = ["scripts"]
+# Data, not code: raw/ and external/ aren't ours to lint. Git-ignored outputs are skipped anyway.
+extend-exclude = ["raw", "external", ".mounts"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

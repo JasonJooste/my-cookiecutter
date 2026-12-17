@@ -10,6 +10,8 @@
 - `product/`: the final outputs, what the project exists to make, one directory per output.
 - `scripts/`: one script per step, each run by a make target. Docstring first, with a `Usage:` line.
 - `scripts/download/`, `scripts/clean/`, `scripts/index/`: download sources, cleaners and indexers, picked up by file name (see the docstrings of `build_external.py`, `build_clean.py` and `build_index.py`; `_example*.py` show the shape).
+- `tests/`: pytest tests (`make test`). `scripts/` is on the path, and the `load` fixture in `conftest.py` loads a plugin by its path.
+- `notebooks/`: for exploring, named `<number>-<initials>-<description>.ipynb` (e.g. `1.0-jqp-photo-dates.ipynb`), run in `.venv`'s kernel. Their outputs are stripped on commit (nbstripout, set up by `make hooks`).
 - `settings.yaml`: the default settings, read by `scripts/settings.py` (see Conventions).
 - `docs/`: the vision SRS and SDD (`vision_requirements.md`, `vision_design.md`), one requirements and design pair per phase in `docs/branches/` (`<phase>_requirements.md`, `<phase>_design.md`), the vendored templates in `docs/des_req_templates/`, and how to use the files the user edits by hand: input formats, review tools.
 
@@ -21,9 +23,11 @@
 - Read from `clean/`, never from `raw/` or `external/` directly; only cleaners read them. Paths come from `scripts/repo.py` (`CLEAN`, `INTERIM`, `PRODUCT`...).
 - A fix to raw or downloaded data is a cleaner, not an edit to the file. `clean/` is for cheap per-file fixes; anything slow or that combines files is a step writing to `interim/<step>/`, and a final output goes in `product/<output>/`.
 - Third-party data that can be downloaded is a source in `scripts/download/`, never a file someone fetches by hand into `raw/`.
+- Notebooks only read (from `clean/`, `interim/` and `product/`) and never write outputs: once something in one is needed by a later step, it becomes a script with a make target.
 - Things in `interim/` or `product/` that are slow or costly to regenerate (paid APIs, hours of compute) and files holding the user's answers go in `KEEP`, so `make clean` spares them. `make purge` removes everything, downloads included.
 - Write each output under a temporary name and rename it, so an interrupted run leaves nothing half-written. Long steps skip what's already done, so they can simply be rerun.
-- Pin Python packages in `requirements.txt` and list system packages in `apt-requirements.txt`, each with a comment saying which target needs it.
+- Python packages are managed with uv: pin each one in `pyproject.toml` (`dependencies`, or the `dev` group for tools that build no outputs), with a comment saying which target needs it. `make venv` syncs `.venv` and updates `uv.lock`; commit `uv.lock` with the change. List system packages in `apt-requirements.txt`, with the same comment.
+- After changing code, run `make lint` (ruff, settings in `pyproject.toml`; `make format` fixes what it can) and `make test`. Give each new cleaner, indexer and download source a test in `tests/`.
 - Settings are managed with pydantic-settings in `scripts/settings.py`: each one is a typed field there, and its default is in `settings.yaml`, with a comment saying what it's for. Scripts read them with `from settings import settings`, never with their own constants, `argparse` defaults, `os.environ` or config files. To add one, add the field and its default in the same commit. `SETTINGS_<NAME>=<value>` overrides one for a run.
 {% if cookiecutter.ml %}
 - Every script that trains a model does it inside `start_run()` from `scripts/tracking.py`, which logs it to MLflow with the settings under `mlflow:` in `settings.yaml`: autolog records params, metrics and the model; log anything else with `mlflow.log_*`. Don't write models to files of your own. Runs go to `interim/mlflow/` (in `KEEP`) unless `mlflow.tracking_uri` names a server; `make mlflow-ui` browses them.

@@ -6,6 +6,7 @@
 
 ```
 make apt       # system packages (asks for sudo only if some are missing)
+pipx install uv   # if uv isn't installed: it manages the Python packages
 make mounts    # where each raw data directory lives on this machine
 make           # download, mount, clean and index
 make help      # what the pipeline builds, and the target for each output
@@ -22,5 +23,7 @@ Training runs are logged with [MLflow](https://mlflow.org): parameters, metrics 
 
 {% endif %}
 Data flows from `raw/` (yours) and `external/` (downloaded by `make external`) through `clean/` and `interim/` to the final outputs in `product/`.
+
+`make lint` checks the code with ruff (`make format` fixes what it can) and `make test` runs the tests in `tests/`. Notebooks for exploring go in `notebooks/`; their outputs are stripped on commit.
 
 `make clean` removes what's quick to rebuild; `make purge` removes all generated output, downloads included. See `CLAUDE.md` for the layout and conventions.

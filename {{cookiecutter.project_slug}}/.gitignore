@@ -6,8 +6,11 @@
 # Downloaded third-party data (make external)
 /external/
 
-# Python virtual environment (make venv)
+# Python virtual environment (make venv); uv.lock is committed
 /.venv/
+/.ruff_cache/
+/.pytest_cache/
+__pycache__/
 
 # Personal Claude Code settings
 /.claude/settings.local.json

@@ -31,6 +31,10 @@
 #                              model (scripts/tracking.py; make mlflow-ui to browse it). In KEEP.
 #
 {% endif %}
+#   Python packages: pyproject.toml, locked in uv.lock, installed into .venv by uv (make venv).
+#   make lint checks the code with ruff, make format fixes what it can, make test runs tests/.
+#   notebooks/ is for exploring: make hooks also strips their outputs on commit.
+#
 #   make hooks turns on the git hooks that check the SRS and SDD (see CONTRIBUTING.md).
 #
 #   make clean removes what's quick to rebuild: clean/, interim/ and product/, but not
@@ -41,15 +45,16 @@
 
 # Mount any raw data that isn't mounted yet, before anything looks for it.
 # A failure doesn't stop make, so targets that don't need it still build.
-ifeq ($(filter help hooks mounts mount unmount mount-status apt secret{% if cookiecutter.ml %} mlflow-ui{% endif %},$(MAKECMDGOALS)),)
+ifeq ($(filter help hooks venv lint format test mounts mount unmount mount-status apt secret{% if cookiecutter.ml %} mlflow-ui{% endif %},$(MAKECMDGOALS)),)
 $(shell python3 scripts/mounts.py mount >&2)
 endif
 
-# Python tools come from .venv, rebuilt whenever requirements.txt changes
+# Python tools come from .venv, which uv syncs whenever pyproject.toml or uv.lock changes.
+# It also puts scripts/ on the venv's path, so tests and notebooks can import from it.
 VENV := .venv
 PY   := $(VENV)/bin/python
 
-.PHONY: all help hooks venv apt mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
+.PHONY: all help hooks venv apt lint format test mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
 .DELETE_ON_ERROR:
 
 all: index
@@ -60,10 +65,11 @@ help:
 
 venv: $(VENV)/.installed
 
-$(VENV)/.installed: requirements.txt
-	python3 -m venv $(VENV)
-	$(PY) -m pip install --quiet --upgrade pip
-	$(PY) -m pip install --quiet -r requirements.txt
+$(VENV)/.installed: pyproject.toml $(wildcard uv.lock)
+	@command -v uv >/dev/null || { echo "make venv needs uv: pipx install uv," \
+	  "or see https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
+	uv sync --quiet
+	@echo "$(CURDIR)/scripts" > "$$($(PY) -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/project_scripts.pth"
 	@touch $@
 
 # System packages from apt-requirements.txt; only asks for sudo if some are missing
@@ -77,12 +83,29 @@ apt:
 	  for p in $$missing; do grep "^$$p\b" apt-requirements.txt | sed 's/^/  /'; done; \
 	  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q $$missing; fi
 
-# The doc checks in scripts/git-hooks/ (CONTRIBUTING.md). Git config isn't cloned, so run this in
-# every clone. No fast-forward merges: they skip the merge hook. Pulls still fast-forward.
+# The doc checks in scripts/git-hooks/ (CONTRIBUTING.md), and nbstripout, which strips notebook
+# outputs as they're committed (.gitattributes; it needs make venv). Git config isn't cloned, so
+# run this in every clone. No fast-forward merges: they skip the merge hook. Pulls still fast-forward.
 hooks:
 	git config core.hooksPath scripts/git-hooks
 	git config merge.ff false
 	git config pull.ff true
+	git config filter.nbstripout.clean "$(PY) -m nbstripout"
+	git config filter.nbstripout.smudge cat
+	git config filter.nbstripout.required true
+	git config diff.ipynb.textconv "$(PY) -m nbstripout -t"
+
+# Check the code with ruff; format fixes what it can
+lint: | $(VENV)/.installed
+	@$(PY) -m ruff check
+	@$(PY) -m ruff format --check
+
+format: | $(VENV)/.installed
+	@$(PY) -m ruff format
+	@$(PY) -m ruff check --fix
+
+test: | $(VENV)/.installed
+	@$(PY) -m pytest
 
 # Asks where each mount comes from; writes mounts.toml
 mounts:
