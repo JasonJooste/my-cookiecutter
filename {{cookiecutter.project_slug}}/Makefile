@@ -52,6 +52,7 @@
 {% endif %}
 #
 #   make hooks turns on the git hooks that check the SRS and SDD (see CONTRIBUTING.md).
+#   make approve-docs approves staged changes to finished documents that the hooks stop: yours to run.
 #
 {% if cookiecutter.kind == "data" %}
 #   make clean removes what's quick to rebuild: data/interim/ (clean/ included) and
@@ -63,7 +64,7 @@
 
 # Mount any raw data that isn't mounted yet, before anything looks for it.
 # A failure doesn't stop make, so targets that don't need it still build.
-ifeq ($(filter help hooks venv lint format test mounts mount unmount mount-status apt secret{% if cookiecutter.ml %} mlflow-ui{% endif %},$(MAKECMDGOALS)),)
+ifeq ($(filter help hooks approve-docs venv lint format test mounts mount unmount mount-status apt secret{% if cookiecutter.ml %} mlflow-ui{% endif %},$(MAKECMDGOALS)),)
 $(shell python3 scripts/mounts.py mount >&2)
 endif
 
@@ -78,9 +79,9 @@ VENV := .venv
 PY   := $(VENV)/bin/python
 
 {% if cookiecutter.kind == "data" %}
-.PHONY: all help hooks venv apt lint format test mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
+.PHONY: all help hooks approve-docs venv apt lint format test mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
 {% else %}
-.PHONY: all help hooks venv apt lint format test secret clean purge
+.PHONY: all help hooks approve-docs venv apt lint format test secret clean purge
 {% endif %}
 .DELETE_ON_ERROR:
 
@@ -162,6 +163,11 @@ mount-status:
 	@python3 scripts/mounts.py status
 
 {% endif %}
+# Approve the staged changes to the requirements, design and decision documents that change existing
+# IDs or that the reviewer stopped. The user's step: it shows the changes and asks for a reason.
+approve-docs:
+	@python3 scripts/git-hooks/approve_docs.py
+
 # Store a secret in the system keyring, where settings.py finds it. It asks which secret, and
 # adds a new one's field to settings.py; the value is typed at a prompt that doesn't show it.
 # Nothing goes on the command line, so nothing reaches shell history or ps.

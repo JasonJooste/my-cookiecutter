@@ -1,0 +1,4 @@
+#!/bin/sh
+# Adds "Docs-approved: <reason>" to a commit that uses the user's approval of changes to the
+# documents (CONTRIBUTING.md, "Automatic checks"), so git log lists every approved change.
+exec python3 scripts/git-hooks/check_docs.py trailer "$1"

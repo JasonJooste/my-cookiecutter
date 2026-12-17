@@ -27,6 +27,14 @@ AGENT_CONFIG = {"claude-code": ".claude", "codex": ".codex", "cursor": ".cursor"
                 "gemini-cli": ".gemini"}
 COMMAND_RULES = [
     dict(
+        what="approve changes to the documents (`make approve-docs`, `approve_docs.py`): the user approves",
+        claude=["Bash(*approve-docs*)", "Bash(*approve_docs*)"],
+        codex=[["make", "approve-docs"], [["python", "python3"], "scripts/git-hooks/approve_docs.py"]],
+        opencode=["*approve-docs*", "*approve_docs*"],
+        gemini=[r".*approve[-_]docs.*"],
+        copilot=[],
+    ),
+    dict(
         what="rename the original raw data (`scripts/rename_spaces.py --apply` or `--undo`): the user runs it",
         data_only=True,
         claude=["Bash(*rename_spaces.py*--apply*)", "Bash(*rename_spaces.py*--undo*)"],
@@ -60,6 +68,7 @@ COMMAND_RULES = [
 ]
 # (path, data projects only, why). Each agent's own config is added for the agents chosen.
 PROTECTED_PATHS = [
+    (".git/doc-approvals", False, "the user's approvals of changes to the documents"),
     ("data/raw", True, "source data, only ever read"),
     ("data/external", True, "downloads, fixed by cleaners and never by hand"),
     ("data/interim/clean", True, "built by make clean-data"),

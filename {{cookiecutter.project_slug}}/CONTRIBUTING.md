@@ -155,14 +155,25 @@ runs when the project is made, and needs running again in every new clone.
   partner, if that's finished too, and a phase's documents against the vision: contradictions, and
   IDs cited that don't exist. A decision record is checked the first time it's committed with status
   `accepted`, against the vision and the documents that cite it. The decisions a document cites go
-  along with it. Later edits aren't checked on commit: the merge check covers them.
+  along with it. Later changes go through the gate below, and the merge check.
+- **Changes to finished documents:** once a document is finished (no `➥` left; a decision once
+  accepted), changing it is gated before the checks above. A change that alters or removes an
+  existing ID (the block under its `ID:` line, or an accepted decision record) stops the commit
+  until the user approves it with `make approve-docs`. That shows the staged changes and asks for a
+  reason, and the approval covers exactly those changes: an edit after it needs approving again. The
+  commit then gets a `Docs-approved: <reason>` trailer, so `git log --grep Docs-approved` lists every
+  approved change. Any other change to a finished document goes to a reviewer model, which passes
+  it only if it adds (detail left open, new IDs, progress, clarifications that keep the meaning)
+  without weakening anything; the user can approve what it stops, too. Only the user approves:
+  coding agents are told so, and denied the command where they allow it (`docs/agent-setup.md`).
 - **On merge:** a merge into a phase branch or `main` is checked against the vision and that phase's
   documents: whether the change violates a requirement or contradicts the design, and whether the
   documents contradict each other. Merges that only bring a branch up to date (`main` into a phase,
   a phase into a feature) aren't checked. `make hooks` turns off fast-forward merges, which would
   skip the check.
 
-A problem stops the commit or merge, and so does a model that can't be reached. Fix the problem, or
+Every check's prompt and answer is kept in `.git/doc-review/`, for measuring how well the checks
+work. A problem stops the commit or merge, and so does a model that can't be reached. Fix the problem, or
 skip the check with `--no-verify` if you're sure. The phase is read from the branch name, so phase
 names have no `-` in them. Merges made outside git on this machine, such as on GitHub, aren't
 checked.
