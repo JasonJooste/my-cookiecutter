@@ -10,7 +10,7 @@ example_threshold: 0.5
 
 # Model tracking with MLflow (scripts/tracking.py), for any target that trains a model.
 mlflow:
-  # Where runs are recorded. null: the local store in interim/mlflow/ (kept by make clean;
+  # Where runs are recorded. null: the local store in data/interim/mlflow/ (kept by make clean;
   # make mlflow-ui to browse it). Or a tracking server, e.g. http://localhost:5000; its
   # password or token are secrets: mlflow_tracking_password, mlflow_tracking_token.
   tracking_uri: null

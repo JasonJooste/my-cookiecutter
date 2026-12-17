@@ -17,7 +17,7 @@ def clean(src, dst):
 
 @pytest.fixture
 def tree(tmp_path, monkeypatch):
-    """raw/, external/ and clean/ in tmp_path, with one cleaner and no mounts."""
+    """data/raw/, data/external/ and data/interim/clean/ in tmp_path, with one cleaner and no mounts."""
     raw, external, clean, cleaners = (tmp_path / d for d in ["raw", "external", "clean", "cleaners"])
     for d in [raw / "notes", external / "feed", cleaners]:
         d.mkdir(parents=True)
@@ -50,9 +50,9 @@ def test_cleans_claimed_files_and_links_the_rest(tree):
     assert not (clean / "notes/a.md").is_symlink()
     assert (clean / "photo.jpg").is_symlink() and (clean / "photo.jpg").read_text() == "jpg"
     assert sources(clean) == {
-        "clean/notes/a.md": ("raw/notes/a.md", "upper"),
-        "clean/photo.jpg": ("raw/photo.jpg", ""),
-        "clean/external/feed/b.txt": ("external/feed/b.txt", "upper"),
+        "data/interim/clean/notes/a.md": ("data/raw/notes/a.md", "upper"),
+        "data/interim/clean/photo.jpg": ("data/raw/photo.jpg", ""),
+        "data/interim/clean/external/feed/b.txt": ("data/external/feed/b.txt", "upper"),
     }
 
 
@@ -78,7 +78,7 @@ def test_refuses_raw_external(tree):
 
 @pytest.fixture
 def downloads(tmp_path, monkeypatch):
-    """external/ and a sources directory in tmp_path."""
+    """data/external/ and a sources directory in tmp_path."""
     external, sources = tmp_path / "external", tmp_path / "download"
     sources.mkdir()
     monkeypatch.setattr(build_external, "EXTERNAL", external)

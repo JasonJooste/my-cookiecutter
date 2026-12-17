@@ -1,6 +1,6 @@
 """Example cleaner. Copy it to a name without the leading _ (e.g. front_matter.py) to use it.
 
-Strips YAML front matter from markdown notes, so clean/notes/*.md is just the text.
+Strips YAML front matter from markdown notes, so data/interim/clean/notes/*.md is just the text.
 """
 
 import re

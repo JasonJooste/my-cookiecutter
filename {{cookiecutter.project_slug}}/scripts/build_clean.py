@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
-"""Build clean/ from raw/ and external/: cleaned copies of the files a cleaner claims, symlinks to the rest.
+"""Build data/interim/clean/ from data/raw/ and data/external/: cleaned copies of the files a cleaner
+claims, symlinks to the rest.
 
 Usage: build_clean.py
 
 Cleaners are the modules in scripts/clean/ whose names don't start with _
 (those are helpers they can import). Each one has
 
-  PATTERNS = ["stories/*.md"]   the raw files it claims, relative to raw/; downloads
+  PATTERNS = ["stories/*.md"]   the raw files it claims, relative to data/raw/; downloads
                                 are external/<source>/..., e.g. "external/countries/*.csv"
   def clean(src, dst):          writes the cleaned file dst from the raw file src
 
 and optionally
 
-  def dest(rel):                where the result goes, relative to clean/, if not rel
+  def dest(rel):                where the result goes, relative to data/interim/clean/, if not rel
   DROP = True                   in place of clean(): leave the files it claims out
 
-external/ (third-party downloads, from build_external.py) is read as if it were
-raw/external/, so clean/external/ mirrors it; raw/ can't have an external/ of its own.
+data/external/ (third-party downloads, from build_external.py) is read as if it were
+data/raw/external/, so data/interim/clean/external/ mirrors it; data/raw/ can't have an
+external/ of its own.
 
 Patterns ignore case, and * matches across /. A file claimed by two cleaners is
 an error. A cleaned file is rebuilt when it's older than its raw file, its
-cleaner or a helper. Anything in clean/ that raw/ and external/ no longer account
-for is removed, and clean/.sources.csv records where each file came from, for the index.
+cleaner or a helper. Anything in data/interim/clean/ that data/raw/ and data/external/ no
+longer account for is removed, and data/interim/clean/.sources.csv records where each file
+came from, for the index.
 
-Refuses to run while a mount in mounts.toml is down, as clean/ would lose
+Refuses to run while a mount in mounts.toml is down, as data/interim/clean/ would lose
 everything from it, or while a raw path has whitespace, which make can't
 handle: it says how to rename them with scripts/rename_spaces.py.
 """
@@ -36,26 +39,41 @@ import sys
 import traceback
 
 from mounts import load, unmounted
-from repo import BASE_DIR, CLEAN, EXTERNAL, RAW, edited, load_plugins, matches, visible_files
+from repo import (
+    BASE_DIR,
+    CLEAN,
+    CLEAN_DIR,
+    EXTERNAL,
+    EXTERNAL_DIR,
+    RAW,
+    RAW_DIR,
+    edited,
+    load_plugins,
+    matches,
+    visible_files,
+)
 
 CLEANERS = BASE_DIR / "scripts/clean"
 SOURCES = CLEAN / ".sources.csv"
 
 
 def source(rel):
-    """The repo path of a source file: raw/<rel>, or rel itself for a download in external/."""
-    return rel if rel.startswith("external/") else f"raw/{rel}"
+    """The repo path of a source file: data/raw/<rel>, or data/external/... for a download."""
+    return f"{EXTERNAL_DIR}/{rel.removeprefix('external/')}" if rel.startswith("external/") else f"{RAW_DIR}/{rel}"
 
 
 def source_path(rel):
-    """Where a source file is: in raw/, or in external/ for a download."""
+    """Where a source file is: in data/raw/, or in data/external/ for a download."""
     return EXTERNAL / rel.removeprefix("external/") if rel.startswith("external/") else RAW / rel
 
 
 def sources():
-    """Every source file, relative to raw/, with external/'s as external/<path>."""
+    """Every source file, relative to data/raw/, with data/external/'s as external/<path>."""
     if (RAW / "external").exists():
-        sys.exit("raw/external would clash with the downloads in external/, which clean/external/ mirrors: rename it")
+        sys.exit(
+            f"{RAW_DIR}/external would clash with the downloads in {EXTERNAL_DIR}/,"
+            f" which {CLEAN_DIR}/external/ mirrors: rename it"
+        )
     files = visible_files(RAW)
     if EXTERNAL.is_dir():
         files += [f"external/{rel}" for rel in visible_files(EXTERNAL)]
@@ -67,7 +85,7 @@ def check_names(files):
     spaced = [rel for rel in files if re.search(r"\s", rel)]
     if not spaced:
         return
-    downloads = [rel for rel in spaced if rel.startswith("external/")]
+    downloads = [source(rel) for rel in spaced if rel.startswith("external/")]
     if downloads:
         sys.exit(
             f"{len(downloads)} downloaded path(s) have whitespace, which make can't handle; have the"
@@ -76,10 +94,10 @@ def check_names(files):
     mounts = load()
     dirs = set()
     for rel in spaced:
-        point = next((p for p in mounts if f"raw/{rel}".startswith(f"{p}/")), None)
+        point = next((p for p in mounts if f"{RAW_DIR}/{rel}".startswith(f"{p}/")), None)
         # Mounts are read-only, so their files are renamed at the source
-        dirs.add(mounts[point] if point else "raw")
-    shown = [f"raw/{rel}" for rel in spaced[:10]] + [f"... and {len(spaced) - 10} more"] * (len(spaced) > 10)
+        dirs.add(mounts[point] if point else RAW_DIR)
+    shown = [f"{RAW_DIR}/{rel}" for rel in spaced[:10]] + [f"... and {len(spaced) - 10} more"] * (len(spaced) > 10)
     command = "python3 scripts/rename_spaces.py " + " ".join(shlex.quote(d) for d in sorted(dirs))
     sys.exit(
         f"{len(spaced)} raw path(s) have whitespace, which make can't handle:\n  "
@@ -95,7 +113,7 @@ def check(cleaners):
 
 
 def plan(cleaners):
-    """{dest: (rel, cleaner)} for every file clean/ should hold; cleaner is "" for a symlink."""
+    """{dest: (rel, cleaner)} for every file data/interim/clean/ should hold; cleaner is "" for a symlink."""
     planned, problems = {}, []
     files = sources()
     check_names(files)
@@ -113,7 +131,7 @@ def plan(cleaners):
             problems.append(f"{name}.dest() gives {source(rel)} a name with whitespace: {dest}")
             continue
         if dest in planned:
-            problems.append(f"clean/{dest} would come from both {source(planned[dest][0])} and {source(rel)}")
+            problems.append(f"{CLEAN_DIR}/{dest} would come from both {source(planned[dest][0])} and {source(rel)}")
             continue
         planned[dest] = (rel, name)
     if problems:
@@ -168,20 +186,20 @@ def write_sources(planned):
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["file", "source", "cleaner"])
         for dest, (rel, name) in sorted(planned.items()):
-            writer.writerow([f"clean/{dest}", source(rel), name])
+            writer.writerow([f"{CLEAN_DIR}/{dest}", source(rel), name])
 
 
 def main():
     if len(sys.argv) != 1:
         sys.exit(__doc__.split("\n\n")[1])
     if down := unmounted():
-        sys.exit(f"not mounted: {', '.join(down)}. Run make mount, or clean/ would lose their files")
+        sys.exit(f"not mounted: {', '.join(down)}. Run make mount, or {CLEAN_DIR}/ would lose their files")
     cleaners = load_plugins(CLEANERS)
     check(cleaners)
     planned = plan(cleaners)
     newest = {name: edited(m) for name, m in cleaners.items()}
 
-    CLEAN.mkdir(exist_ok=True)
+    CLEAN.mkdir(parents=True, exist_ok=True)
     cleaned = linked = 0
     failed = []
     for dest, (rel, name) in planned.items():
@@ -191,18 +209,18 @@ def main():
             continue
         try:
             if run(cleaners[name], src, dst, newest[name]):
-                print(f"{name}: clean/{dest}")
+                print(f"{name}: {CLEAN_DIR}/{dest}")
                 cleaned += 1
         except Exception:
             print(f"{name} failed on {source(rel)}:", file=sys.stderr)
             traceback.print_exc()
             failed.append(source(rel))
     for rel in prune(planned):
-        print(f"removed stale clean/{rel}")
+        print(f"removed stale {CLEAN_DIR}/{rel}")
     write_sources(planned)
 
     if cleaned or linked:
-        print(f"clean/: {cleaned} cleaned, {linked} linked")
+        print(f"{CLEAN_DIR}/: {cleaned} cleaned, {linked} linked")
     if failed:
         sys.exit(f"{len(failed)} failed: {' '.join(failed)}")
 

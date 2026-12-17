@@ -40,8 +40,8 @@ package = false                         # scripts, not an installable package
 [tool.ruff]
 line-length = 120
 src = ["scripts"]
-# Data, not code: raw/ and external/ aren't ours to lint. Git-ignored outputs are skipped anyway.
-extend-exclude = ["raw", "external", ".mounts"]
+# Data, not code: none of data/ is ours to lint.
+extend-exclude = ["data", ".mounts"]
 {% else %}
 # The package in src/{{ cookiecutter.project_slug }}/, installed into .venv in editable mode by uv sync
 [build-system]

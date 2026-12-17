@@ -1,0 +1,4 @@
+# Caches left by running tools in the template directory: cookiecutter would copy them into projects
+.ruff_cache/
+.pytest_cache/
+__pycache__/

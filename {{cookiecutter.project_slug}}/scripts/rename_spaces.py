@@ -4,8 +4,8 @@
 Usage: rename_spaces.py DIR... [--apply]
        rename_spaces.py --undo
 
-make clean-data prints the command to run, with every DIR raw/ needs: raw
-itself and the source of each raw/ mount (mounts are read-only), so this
+make clean-data prints the command to run, with every DIR data/raw/ needs:
+data/raw itself and the source of each data/raw/ mount (mounts are read-only), so this
 renames your original files. Anything else that finds them by name (other
 apps, sync tools, links, notes that mention them) will lose them.
 
@@ -42,7 +42,7 @@ from this directory puts the names back."""
 def plan(root):
     """[(old, new)] relative to root, deepest first, so each path is valid when its turn comes."""
     renames = []
-    # Top-down, so hidden directories, mounts and links to them (raw/ mount points)
+    # Top-down, so hidden directories, mounts and links to them (data/raw/ mount points)
     # are skipped with everything under them
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [

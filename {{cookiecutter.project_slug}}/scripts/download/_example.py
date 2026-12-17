@@ -1,6 +1,6 @@
 """Example source. Copy it to a name without the leading _ (e.g. countries.py) to use it.
 
-Downloads one file into external/<name>/, so clean/external/<name>/countries.csv
+Downloads one file into data/external/<name>/, so data/interim/clean/external/<name>/countries.csv
 is what the rest of the pipeline reads.
 """
 

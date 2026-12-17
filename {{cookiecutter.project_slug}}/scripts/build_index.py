@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Index clean/: what's there, where it came from, and what's in it.
+"""Index data/interim/clean/: what's there, where it came from, and what's in it.
 
 Usage: build_index.py OUT_DIR
 
 Writes, in OUT_DIR:
-  files.csv    every file in clean/: its raw source, the cleaner that made it
+  files.csv    every file in data/interim/clean/: its raw source, the cleaner that made it
                (empty for a symlink), size, modification time, and the indexers
-               covering it. Diff it against an old copy to see what changed in raw/.
+               covering it. Diff it against an old copy to see what changed in data/raw/.
   <name>.csv   one per indexer: file, bytes, mtime, then the indexer's COLUMNS
 
 Indexers are the modules in scripts/index/ whose names don't start with _
 (those are helpers they can import). Each one has
 
-  PATTERNS = ["photos/*.jpg"]   the files it covers, relative to clean/
+  PATTERNS = ["photos/*.jpg"]   the files it covers, relative to data/interim/clean/
   COLUMNS = ["taken", "lat", "lon"]
   def row(path):                a dict of COLUMNS for one file; missing ones are left empty
 
@@ -29,7 +29,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from repo import BASE_DIR, CLEAN, edited, load_plugins, matches, visible_files
+from repo import BASE_DIR, CLEAN, CLEAN_DIR, edited, load_plugins, matches, visible_files
 
 INDEXERS = BASE_DIR / "scripts/index"
 SOURCES = CLEAN / ".sources.csv"
@@ -57,7 +57,7 @@ def stat(rel):
     """Size and mtime, of the raw file for a symlink."""
     st = (CLEAN / rel).stat()
     mtime = datetime.fromtimestamp(st.st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return {"file": f"clean/{rel}", "bytes": str(st.st_size), "mtime": mtime}
+    return {"file": f"{CLEAN_DIR}/{rel}", "bytes": str(st.st_size), "mtime": mtime}
 
 
 def index(name, module, files, out_dir):

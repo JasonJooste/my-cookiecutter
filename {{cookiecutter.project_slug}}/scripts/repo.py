@@ -7,11 +7,16 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-RAW = BASE_DIR / "raw"
-EXTERNAL = BASE_DIR / "external"
-CLEAN = BASE_DIR / "clean"
-INTERIM = BASE_DIR / "interim"
-PRODUCT = BASE_DIR / "product"
+# Every data path, so no script builds one itself. Each also has its repo path as text (RAW_DIR...),
+# for messages and records like .sources.csv, which stay the same wherever the repo is.
+DATA = BASE_DIR / "data"
+RAW_DIR, EXTERNAL_DIR, INTERIM_DIR = "data/raw", "data/external", "data/interim"
+CLEAN_DIR, PRODUCT_DIR = "data/interim/clean", "data/product"
+RAW = BASE_DIR / RAW_DIR
+EXTERNAL = BASE_DIR / EXTERNAL_DIR
+INTERIM = BASE_DIR / INTERIM_DIR
+CLEAN = BASE_DIR / CLEAN_DIR
+PRODUCT = BASE_DIR / PRODUCT_DIR
 
 
 def visible_files(root):

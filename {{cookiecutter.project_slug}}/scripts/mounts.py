@@ -3,7 +3,7 @@
 
 Usage: mounts.py configure|mount|unmount|status
 
-configure asks for each mount point (a directory under raw/, e.g. raw/diary)
+configure asks for each mount point (a directory under data/raw/, e.g. data/raw/diary)
 and the directory to mount there, and writes them to mounts.toml. That file
 and the mount points are machine-specific, so both go in .git/info/exclude:
 they never reach a commit, and nothing about them is pushed upstream.
@@ -11,7 +11,7 @@ they never reach a commit, and nothing about them is pushed upstream.
 mount uses bindfs -r, so no sudo is needed and nothing in the repo (make,
 scripts, an editor) can change the originals through the mount.
 
-Each mount really sits under the hidden .mounts/ (raw/diary at .mounts/diary),
+Each mount really sits under the hidden .mounts/ (data/raw/diary at .mounts/diary),
 and the mount point is a symlink to it. File managers list FUSE mounts under
 the home directory in their sidebar, but leave out any below a hidden
 directory. bindfs can't take x-gvfs-hide (libfuse 2 rejects x- options), and
@@ -27,8 +27,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-RAW = BASE_DIR / "raw"
+from repo import BASE_DIR, RAW, RAW_DIR
+
 CONFIG = BASE_DIR / "mounts.toml"
 EXCLUDE = BASE_DIR / ".git" / "info" / "exclude"
 HIDDEN = BASE_DIR / ".mounts"
@@ -67,8 +67,8 @@ def exclude(paths):
 
 
 def target(point):
-    """Where the mount for point really is: raw/diary at .mounts/diary."""
-    return HIDDEN / Path(point).relative_to("raw")
+    """Where the mount for point really is: data/raw/diary at .mounts/diary."""
+    return HIDDEN / Path(point).relative_to(RAW_DIR)
 
 
 def linked(point):
@@ -90,10 +90,10 @@ def tracked(point):
 
 def check_point(point, others):
     """Return a problem with mount point `point`, or None."""
-    # Not resolved: once mounted, point is a symlink out of raw/
+    # Not resolved: once mounted, point is a symlink out of data/raw/
     path = Path(os.path.abspath(BASE_DIR / point))
     if not path.is_relative_to(RAW) or path == RAW:
-        return "must be a directory under raw/"
+        return "must be a directory under data/raw/"
     if re.search(r"\s", point):
         return "has whitespace, which make can't handle"
     if any(path.is_relative_to(BASE_DIR / o) or (BASE_DIR / o).is_relative_to(path) for o in others):
@@ -125,7 +125,7 @@ def configure():
             mounts[point] = source
     print("Add mounts. Leave the mount point blank to finish.")
     while True:
-        point = ask("Mount point under raw/ (e.g. raw/diary)").strip("/")
+        point = ask("Mount point under data/raw/ (e.g. data/raw/diary)").strip("/")
         if not point:
             break
         point = os.path.normpath(point)

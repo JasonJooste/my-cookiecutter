@@ -1,22 +1,25 @@
 # {{ cookiecutter.project_name }}: {{ cookiecutter.description }}
 #
 {% if cookiecutter.kind == "data" %}
-#   raw/...                    source data, only ever read: small files tracked in git,
+#   Everything the pipeline reads and writes is under data/:
+#
+#   data/raw/...               source data, only ever read: small files tracked in git,
 #                              the rest mounted read-only from outside the repo
-#   external/<source>/...      third-party data, downloaded by scripts/download/<source>.py
+#   data/external/<source>/... third-party data, downloaded by scripts/download/<source>.py
 #                              once, then kept                                    (make external)
-#     -> clean/...             raw/ and external/ (as clean/external/), ready to use: what a
-#                              cleaner in scripts/clean/ claims is rewritten, the rest are
-#                              symlinks to the source                             (make clean-data)
-#     -> interim/index/files.csv, <indexer>.csv: every file in clean/, where it came
-#                              from, and what's in it, from scripts/index/        (make index)
-#     -> product/...           the final outputs, what the project is for
+#     -> data/interim/clean/...  data/raw/ and data/external/ (as .../clean/external/), ready
+#                              to use: what a cleaner in scripts/clean/ claims is rewritten,
+#                              the rest are symlinks to the source                (make clean-data)
+#     -> data/interim/index/files.csv, <indexer>.csv: every file in data/interim/clean/,
+#                              where it came from, and what's in it, from scripts/index/
+#                                                                                 (make index)
+#     -> data/product/...      the final outputs, what the project is for
 #
 #   Add a line here for each output: what it's made from, and its make target.
-#   Steps along the way write to interim/<step>/; the final outputs go in product/.
+#   Steps along the way write to data/interim/<step>/; the final outputs go in data/product/.
 #
 #   Raw data kept outside the repo is bind-mounted read-only at the paths in
-#   mounts.toml (make mounts to set up, make mount / unmount): each raw/ mount
+#   mounts.toml (make mounts to set up, make mount / unmount): each data/raw/ mount
 #   point is a symlink to the mount in the hidden .mounts/, which keeps it out
 #   of the file manager's sidebar. The config and mount points are local to
 #   this machine and never committed.
@@ -38,7 +41,7 @@
 #   or from ~/.secrets/<name> where there's no keyring.
 #
 {% if cookiecutter.ml %}
-#   interim/mlflow/            MLflow's local store: each training run's params, metrics and
+#   data/interim/mlflow/       MLflow's local store: each training run's params, metrics and
 #                              model (scripts/tracking.py; make mlflow-ui to browse it). In KEEP.
 #
 {% endif %}
@@ -51,10 +54,11 @@
 #   make hooks turns on the git hooks that check the SRS and SDD (see CONTRIBUTING.md).
 #
 {% if cookiecutter.kind == "data" %}
-#   make clean removes what's quick to rebuild: clean/, interim/ and product/, but not
-#   what KEEP lists or the downloads in external/. make purge removes all of it.
+#   make clean removes what's quick to rebuild: data/interim/ (clean/ included) and
+#   data/product/, but not what KEEP lists or the downloads in data/external/.
+#   make purge removes all of it. data/raw/ is never touched.
 #
-# Hidden files are ignored throughout. Names have no whitespace, raw/ included:
+# Hidden files are ignored throughout. Names have no whitespace, data/raw/ included:
 # make can't handle it. scripts/rename_spaces.py renames raw data at its source.
 
 # Mount any raw data that isn't mounted yet, before anything looks for it.
@@ -169,7 +173,7 @@ secret: | $(VENV)/.installed
 {% endif %}
 
 {% if cookiecutter.ml %}
-# Browse the training runs and models in interim/mlflow/
+# Browse the training runs and models in data/interim/mlflow/
 mlflow-ui: | $(VENV)/.installed
 	@$(PY) scripts/tracking.py ui
 
@@ -185,19 +189,18 @@ clean-data: external | $(VENV)/.installed
 
 # Always run after clean-data: rows for unchanged files are reused
 index: clean-data
-	@$(PY) scripts/build_index.py interim/index
+	@$(PY) scripts/build_index.py data/interim/index
 
-# Outputs make clean keeps, as paths in interim/ or product/: slow to regenerate, or your answers
-KEEP :={% if cookiecutter.ml %} interim/mlflow{% endif %}
+# Outputs make clean keeps, as paths in data/interim/ or data/product/: slow to regenerate, or your answers
+KEEP :={% if cookiecutter.ml %} data/interim/mlflow{% endif %}
 
 
 clean:
-	rm -rf clean
-	find interim product -mindepth 1 -maxdepth 1 $(KEEP:%=-not -path %) -exec rm -rf {} + 2>/dev/null || true
+	find data/interim data/product -mindepth 1 -maxdepth 1 $(KEEP:%=-not -path %) -exec rm -rf {} + 2>/dev/null || true
 
 # Remove everything, kept outputs and downloads included
 purge:
-	rm -rf clean interim product external
+	rm -rf data/interim data/product data/external
 {% else %}
 clean:
 	rm -rf .ruff_cache .pytest_cache dist

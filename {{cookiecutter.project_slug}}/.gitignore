@@ -1,11 +1,10 @@
 {% if cookiecutter.kind == "data" %}
 # Build output (make rebuilds it)
-/clean/
-/interim/
-/product/
+/data/interim/
+/data/product/
 
 # Downloaded third-party data (make external)
-/external/
+/data/external/
 
 {% else %}
 # Build output
@@ -33,6 +32,6 @@ __pycache__/
 .~lock.*#
 {% if cookiecutter.kind == "data" %}
 
-# Mount points under raw/, .mounts/ and mounts.toml are local to this machine:
+# Mount points under data/raw/, .mounts/ and mounts.toml are local to this machine:
 # scripts/mounts.py lists them in .git/info/exclude
 {% endif %}

@@ -4,11 +4,12 @@
 
 ## Layout
 {% if cookiecutter.kind == "data" %}
-- `raw/`: source data, only ever read. Small files are tracked in git; the rest are bind-mounted read-only from outside the repo (`scripts/mounts.py`): each mount point is a symlink to the mount in `.mounts/`. Never write, move or delete anything in it.
-- `external/`: third-party data, downloaded by `make external`, one directory per source in `scripts/download/`. Never edited by hand: a fix is a cleaner, as for `raw/`. Each source is downloaded once; deleting its directory downloads it again. `make clean` spares it.
-- `clean/`: built by `make clean-data`, never edited by hand. It mirrors `raw/`, and `external/` as `clean/external/`: a file claimed by a cleaner in `scripts/clean/` is rewritten, everything else is a symlink back to its source. `clean/.sources.csv` maps each file to its source.
-- `interim/`: the intermediate outputs between `clean/` and `product/`, one directory per step. `interim/index/` describes everything in `clean/`.
-- `product/`: the final outputs, what the project exists to make, one directory per output.
+- `data/`: all the data.
+  - `data/raw/`: source data, only ever read. Small files are tracked in git; the rest are bind-mounted read-only from outside the repo (`scripts/mounts.py`): each mount point is a symlink to the mount in `.mounts/`. Never write, move or delete anything in it.
+  - `data/external/`: third-party data, downloaded by `make external`, one directory per source in `scripts/download/`. Never edited by hand: a fix is a cleaner, as for `data/raw/`. Each source is downloaded once; deleting its directory downloads it again. `make clean` spares it.
+  - `data/interim/`: the intermediate outputs between the sources and `data/product/`, one directory per step. `clean/` is the first, and `index/` describes everything in `clean/`.
+    - `clean/`: built by `make clean-data`, never edited by hand. It mirrors `data/raw/`, and `data/external/` as `clean/external/`: a file claimed by a cleaner in `scripts/clean/` is rewritten, everything else is a symlink back to its source. `clean/.sources.csv` maps each file to its source.
+  - `data/product/`: the final outputs, what the project exists to make, one directory per output.
 - `scripts/`: one script per step, each run by a make target. Docstring first, with a `Usage:` line.
 - `scripts/download/`, `scripts/clean/`, `scripts/index/`: download sources, cleaners and indexers, picked up by file name (see the docstrings of `build_external.py`, `build_clean.py` and `build_index.py`; `_example*.py` show the shape).
 - `tests/`: pytest tests (`make test`). `scripts/` is on the path, and the `load` fixture in `conftest.py` loads a plugin by its path.
@@ -28,11 +29,11 @@
 ## Conventions
 {% if cookiecutter.kind == "data" %}
 - The Makefile is the entry point. Every output has a target, and the header comment lists each output, what it's made from and its target: keep it current.
-- Read from `clean/`, never from `raw/` or `external/` directly; only cleaners read them. Paths come from `scripts/repo.py` (`CLEAN`, `INTERIM`, `PRODUCT`...).
-- A fix to raw or downloaded data is a cleaner, not an edit to the file. `clean/` is for cheap per-file fixes; anything slow or that combines files is a step writing to `interim/<step>/`, and a final output goes in `product/<output>/`.
-- Third-party data that can be downloaded is a source in `scripts/download/`, never a file someone fetches by hand into `raw/`.
-- Notebooks only read (from `clean/`, `interim/` and `product/`) and never write outputs: once something in one is needed by a later step, it becomes a script with a make target.
-- Things in `interim/` or `product/` that are slow or costly to regenerate (paid APIs, hours of compute) and files holding the user's answers go in `KEEP`, so `make clean` spares them. `make purge` removes everything, downloads included.
+- Read from `data/interim/clean/`, never from `data/raw/` or `data/external/` directly; only cleaners read them. Paths come from `scripts/repo.py` (`CLEAN`, `INTERIM`, `PRODUCT`...).
+- A fix to raw or downloaded data is a cleaner, not an edit to the file. `data/interim/clean/` is for cheap per-file fixes; anything slow or that combines files is a step writing to `data/interim/<step>/`, and a final output goes in `data/product/<output>/`.
+- Third-party data that can be downloaded is a source in `scripts/download/`, never a file someone fetches by hand into `data/raw/`.
+- Notebooks only read (from `data/interim/` and `data/product/`) and never write outputs: once something in one is needed by a later step, it becomes a script with a make target.
+- Things in `data/interim/` or `data/product/` that are slow or costly to regenerate (paid APIs, hours of compute) and files holding the user's answers go in `KEEP`, so `make clean` spares them. `make purge` removes everything, downloads included.
 - Write each output under a temporary name and rename it, so an interrupted run leaves nothing half-written. Long steps skip what's already done, so they can simply be rerun.
 - Python packages are managed with uv: pin each one in `pyproject.toml` (`dependencies`, or the `dev` group for tools that build no outputs), with a comment saying which target needs it. `make venv` syncs `.venv` and updates `uv.lock`; commit `uv.lock` with the change. List system packages in `apt-requirements.txt`, with the same comment.
 - After changing code, run `make lint` (ruff, settings in `pyproject.toml`; `make format` fixes what it can) and `make test`. Give each new cleaner, indexer and download source a test in `tests/`.
@@ -44,10 +45,10 @@
 - Settings are managed with pydantic-settings in `src/{{ cookiecutter.project_slug }}/settings.py`: each one is a typed field there, and its default is in `settings.yaml`, with a comment saying what it's for. Code reads them with `from {{ cookiecutter.project_slug }}.settings import settings`, never with its own constants, `argparse` defaults, `os.environ` or config files. To add one, add the field and its default in the same commit. `SETTINGS_<NAME>=<value>` overrides one for a run.
 {% endif %}
 {% if cookiecutter.ml %}
-- Every script that trains a model does it inside `start_run()` from `scripts/tracking.py`, which logs it to MLflow with the settings under `mlflow:` in `settings.yaml`: autolog records params, metrics and the model; log anything else with `mlflow.log_*`. Don't write models to files of your own. Runs go to `interim/mlflow/` (in `KEEP`) unless `mlflow.tracking_uri` names a server; `make mlflow-ui` browses them.
+- Every script that trains a model does it inside `start_run()` from `scripts/tracking.py`, which logs it to MLflow with the settings under `mlflow:` in `settings.yaml`: autolog records params, metrics and the model; log anything else with `mlflow.log_*`. Don't write models to files of your own. Runs go to `data/interim/mlflow/` (in `KEEP`) unless `mlflow.tracking_uri` names a server; `make mlflow-ui` browses them.
 {% endif %}
 - Secrets never go on a command line (visible in `ps`), in the repo or in `settings.yaml`. Each one is a `SecretStr | None = None` field in {% if cookiecutter.kind == "data" %}`scripts/settings.py`{% else %}`src/{{ cookiecutter.project_slug }}/settings.py`{% endif %}, which reads it from the system keyring (service `secrets`, the field name as the username), or from `~/.secrets/<field>` where there's no keyring. The user stores one with `make secret`, which is interactive: it asks for the name and the value, and adds a new secret's field to `settings.py` itself; never read, print or log a secret's value yourself, and don't try to get around the deny rules that block it.
 {% if cookiecutter.kind == "data" %}
 - Hidden files are ignored throughout.
-- No whitespace in file or directory names anywhere, `raw/` included: make can't handle it. `make clean-data` stops on any it finds in `raw/` and prints the `scripts/rename_spaces.py` command to fix it at the source. That renames the original data (with an undo log), so the user runs it, never Claude.
+- No whitespace in file or directory names anywhere, `data/raw/` included: make can't handle it. `make clean-data` stops on any it finds in `data/raw/` and prints the `scripts/rename_spaces.py` command to fix it at the source. That renames the original data (with an undo log), so the user runs it, never Claude.
 {% endif %}

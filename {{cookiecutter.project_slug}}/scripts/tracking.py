@@ -15,7 +15,7 @@ In a training script, open a run around the training:
                                                # a model autolog doesn't cover, or log_models: false
 
 The settings are under mlflow: in settings.yaml. With no tracking_uri, runs go to the local
-store in interim/mlflow/: a SQLite database (mlflow.db) and the artifacts, models included
+store in data/interim/mlflow/: a SQLite database (mlflow.db) and the artifacts, models included
 (artifacts/). It's in KEEP, so make clean spares it; make purge removes it. A tracking server's
 password or token are read like any secret (scripts/settings.py), never from settings.yaml.
 

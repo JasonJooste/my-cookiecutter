@@ -42,13 +42,13 @@ if SOFTWARE:
     for path in pathlib.Path("scripts").iterdir():
         if path.name != "git-hooks":
             shutil.rmtree(path) if path.is_dir() else path.unlink()
-    for path in ["raw", "notebooks"]:
+    for path in ["data", "notebooks"]:
         shutil.rmtree(path)
     for path in [".gitattributes", "tests/conftest.py", "tests/test_build.py", "tests/test_examples.py"]:
         pathlib.Path(path).unlink()
     claude = pathlib.Path(".claude/settings.json")
     config = json.loads(claude.read_text())
-    data_only = ("Edit(raw/", "Edit(clean/", "Edit(external/", "Edit(.mounts/", "Bash(*rename_spaces.py")
+    data_only = ("Edit(data/", "Edit(.mounts/", "Bash(*rename_spaces.py")
     config["permissions"]["deny"] = [r for r in config["permissions"]["deny"] if not r.startswith(data_only)]
     claude.write_text(json.dumps(config, indent=2) + "\n")
 else:

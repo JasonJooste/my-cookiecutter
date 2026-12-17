@@ -1,9 +1,9 @@
 {
   "permissions": {
     "deny": [
-      "Edit(raw/**)",
-      "Edit(clean/**)",
-      "Edit(external/**)",
+      "Edit(data/raw/**)",
+      "Edit(data/interim/clean/**)",
+      "Edit(data/external/**)",
       "Edit(.mounts/**)",
       "Edit(.claude/**)",
       "Bash(*rename_spaces.py*--apply*)",
