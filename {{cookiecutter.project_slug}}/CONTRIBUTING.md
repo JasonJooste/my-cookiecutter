@@ -11,6 +11,7 @@ together.
 - [Branches](#branches)
 - [Phase documents](#phase-documents)
 - [Feature branches](#feature-branches)
+- [Decisions](#decisions)
 - [Keeping documents aligned](#keeping-documents-aligned)
 - [IDs and open questions](#ids-and-open-questions)
 - [Commits](#commits)
@@ -26,8 +27,9 @@ documents of its own.
 docs/
 ├── README.md                  what each document is for, template credits
 ├── vision_requirements.md     the vision SRS: what the project must do, every phase
-├── vision_design.md           the vision SDD: how it will be built, with the design decisions (D-nnn)
-├── des_req_templates/         jam01's SRS and SDD templates, vendored
+├── vision_design.md           the vision SDD: how it will be built
+├── decisions/                 one MADR record per design decision: D-nnn-<title>.md
+├── des_req_templates/         jam01's SRS and SDD templates and the MADR templates, vendored
 └── branches/                  one requirements + design pair per phase branch
     ├── <phase>_requirements.md
     └── <phase>_design.md
@@ -59,7 +61,9 @@ main                      vision_requirements.md, vision_design.md
 Every **phase branch** gets its own requirements and design document, made from the guided templates
 in [`docs/des_req_templates/`](docs/des_req_templates/) (`srs-template.md`, `sdd-template.md`), as
 `docs/branches/<phase>_requirements.md` and `<phase>_design.md`. They're written on the phase branch
-when it starts.
+when it starts. Replace the design document's §4 with the one in
+[`docs/decisions/README.md`](docs/decisions/README.md): decisions are records of their own, and §4
+lists them.
 
 The phase documents **fill in the gaps** that the vision leaves open for that phase:
 
@@ -67,7 +71,8 @@ The phase documents **fill in the gaps** that the vision leaves open for that ph
   cited by ID (`R-FUNC-IMP-007`), with the details the vision leaves out, such as acceptance
   criteria, exact limits and edge cases.
 - **Design:** what the vision marks as illustrative or left to a phase, such as exact field names,
-  module layout and error messages, plus the decisions taken while building it.
+  module layout and error messages, plus the decisions taken while building it (as records in
+  `docs/decisions/`, listed in its §4).
 
 A phase document doesn't repeat the vision. It cites the vision by ID and adds detail.
 
@@ -77,8 +82,8 @@ are also the phase's plan, so there is no separate one:
 - **Progress:** a status line at the top of each document says where the phase stands (draft, in
   progress with which features are done and which remain, merged). When the phase is merged, its
   documents stay, with the status line saying so.
-- **Decided against:** options weighed and rejected are recorded in the design document's decisions,
-  with the reason.
+- **Decided against:** options weighed and rejected are recorded in the decision records, with the
+  reason (see [Decisions](#decisions)).
 - **Verification:** how each requirement is checked goes in the requirements document's verification
   section (§4).
 
@@ -89,6 +94,26 @@ implements, named in its first commit or pull request by ID. Whatever the work s
 documents leave open (a field name, an error message, a decision) goes into the phase documents in
 the same branch, along with the status line's progress.
 
+## Decisions
+
+Every significant architectural or design decision is a [MADR](https://adr.github.io/madr/) record
+in `docs/decisions/`, named `D-nnn-<short-title>.md` and made from a template in
+`docs/des_req_templates/MADR/`. A decision belongs to no single document: the vision SDD and each
+phase design document list, in their §4, the decisions they depend on. `docs/decisions/README.md`
+has the details:
+
+- Each record starts with front matter holding its `status:` (`proposed`, `accepted`, `rejected`,
+  `deprecated` or `superseded by D-nnn`), even one made from a minimal template.
+- It cites the requirement IDs it serves and the decisions it builds on.
+- An accepted decision isn't rewritten or deleted: a new one supersedes it, saying so, and the old
+  one's status becomes `superseded by D-nnn`.
+- Options weighed and rejected are its Considered Options; a proposal turned down as a whole is kept
+  with status `rejected`.
+
+Write a decision when there was a real choice, between options someone could reasonably have
+picked, that would be costly to reverse or that a later reader would otherwise question. Small
+choices are just detail in the design documents.
+
 ## Keeping documents aligned
 
 The vision, the phase documents and the code must never contradict each other. If they disagree,
@@ -96,8 +121,8 @@ update one of them until they agree, in the branch where the disagreement came u
 merged:
 
 - If the **phase is right** (the work showed the vision was wrong or incomplete), change the vision
-  documents. Record the change as a design decision (a new or revised D-nnn in the vision SDD) and
-  add a row to their revision history.
+  documents. Record the change as a decision (a new D-nnn in `docs/decisions/`, superseding any it
+  replaces, and listed in the vision SDD's §4) and add a row to their revision history.
 - If the **vision is right**, change the phase documents and the implementation.
 
 Detail that only matters to one phase stays in the phase documents. Anything that changes what the
@@ -128,7 +153,9 @@ runs when the project is made, and needs running again in every new clone.
 - **On commit:** a requirements or design document is checked the first time it's committed
   finished, that is with no template guidance (`➥` lines) left in it. It's checked against its
   partner, if that's finished too, and a phase's documents against the vision: contradictions, and
-  IDs cited that don't exist. Later edits aren't checked on commit: the merge check covers them.
+  IDs cited that don't exist. A decision record is checked the first time it's committed with status
+  `accepted`, against the vision and the documents that cite it. The decisions a document cites go
+  along with it. Later edits aren't checked on commit: the merge check covers them.
 - **On merge:** a merge into a phase branch or `main` is checked against the vision and that phase's
   documents: whether the change violates a requirement or contradicts the design, and whether the
   documents contradict each other. Merges that only bring a branch up to date (`main` into a phase,

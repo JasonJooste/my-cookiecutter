@@ -3,6 +3,8 @@ see "Automatic checks" in CONTRIBUTING.md.
 
 commit: a document is checked the first time it's committed with no template guidance (➥) left in
         it: against its partner (SRS or SDD) if that's finished too, and a phase's against the vision.
+        A decision record (docs/decisions/D-nnn-*.md) is checked the first time it's committed with
+        status accepted, against the vision and the documents that cite it.
 merge:  a merge into a phase branch or main is checked against the vision and the phase's
         documents: whether the change violates them, and whether they contradict each other.
         Merges that only bring a branch up to date (main into a phase, a phase into a feature) are
@@ -26,18 +28,25 @@ import llm  # noqa: E402
 GUIDANCE = "➥"
 VISION = ["docs/vision_requirements.md", "docs/vision_design.md"]
 PHASE_DOC = re.compile(r"docs/branches/[^/]+_(requirements|design)\.md")
+DECISION = re.compile(r"docs/decisions/(D-\d{3})-[^/]+\.md")
+DECISION_ID = re.compile(r"\bD-\d{3}\b")
+ACCEPTED = re.compile(r"^status:\s*[\"']?accepted\b", re.MULTILINE | re.IGNORECASE)
 MAX_DIFF = 300_000  # characters of diff sent to the model
 
 COMMIT_TASK = """\
-You are checking a project's requirements (SRS) and design (SDD) documents for consistency. The
-workflow they follow is in CONTRIBUTING.md, below. These documents are being committed finished for
-the first time: {new}. The others are included for reference.
+You are checking a project's requirements (SRS) and design (SDD) documents and its decision records
+(MADR files in docs/decisions/) for consistency. The workflow they follow is in CONTRIBUTING.md,
+below. These are being committed finished (a decision: accepted) for the first time: {new}. The
+others are included for reference, with the decision records the documents cite.
 
 Check that:
-- the SRS and SDD don't contradict each other, and every requirement ID and decision ID cited exists
+- the SRS and SDD don't contradict each other, and every requirement ID cited exists
+- every decision ID cited (D-nnn) has a record included below; a decision missing here is a problem
 - design views and decisions cite the requirement IDs they implement
 - a phase's documents don't contradict the vision, cite vision requirements by ID, and add detail
   rather than repeat the vision
+- a decision doesn't contradict the requirements or another accepted decision, unless it says it
+  supersedes that one
 - no document contradicts itself
 
 Report each problem with the document, the section and the IDs involved. Only a contradiction or a
@@ -48,7 +57,8 @@ exactly VERDICT: PASS if there are no problems, or VERDICT: FAIL if there are.
 MERGE_TASK = """\
 You are checking a merge against a project's requirements (SRS) and design (SDD) documents. The
 workflow they follow is in CONTRIBUTING.md, below. Branch {source} is being merged into {target}.
-Below are the documents as they will be after the merge, then the merge's diff.
+Below are the documents as they will be after the merge (with the decision records in docs/decisions/
+that they cite), then the merge's diff.
 
 Check:
 - whether anything in the diff violates a requirement or contradicts the design
@@ -72,8 +82,36 @@ def show(rev_path):
     return result.stdout if result.returncode == 0 else None
 
 
-def finished(text):
-    return text is not None and GUIDANCE not in text
+def finished(text, path=""):
+    """A document with no template guidance left, or a decision record with status accepted."""
+    if text is None:
+        return False
+    return bool(ACCEPTED.search(text)) if DECISION.fullmatch(path) else GUIDANCE not in text
+
+
+def decision_files():
+    """{ID: path} of the decision records in the index."""
+    files = git("ls-files", "--", "docs/decisions").splitlines()
+    return {m.group(1): p for p in files if (m := DECISION.fullmatch(p))}
+
+
+def cited_decisions(paths, records):
+    """The decision records that the files at paths (in the index) cite, and that they in turn cite."""
+    found, todo = [], list(paths)
+    while todo:
+        text = show(":" + todo.pop()) or ""
+        for id_ in sorted(set(DECISION_ID.findall(text))):
+            path = records.get(id_)
+            if path and path not in found and path not in paths:
+                found.append(path)
+                todo.append(path)
+    return found
+
+
+def citing(id_):
+    """The finished documents (vision and phase) that cite decision id_."""
+    docs = VISION + [p for p in git("ls-files", "--", "docs/branches").splitlines() if PHASE_DOC.fullmatch(p)]
+    return [p for p in docs if (text := show(":" + p)) and finished(text) and id_ in DECISION_ID.findall(text)]
 
 
 def partner(path):
@@ -90,14 +128,18 @@ def documents(paths):
 
 def commit_check():
     changed = git("diff", "--cached", "--name-only", "--diff-filter=AM").splitlines()
-    docs = [p for p in changed if p in VISION or PHASE_DOC.fullmatch(p)]
-    new = [p for p in docs if finished(show(":" + p)) and not finished(show("HEAD:" + p))]
+    docs = [p for p in changed if p in VISION or PHASE_DOC.fullmatch(p) or DECISION.fullmatch(p)]
+    new = [p for p in docs if finished(show(":" + p), p) and not finished(show("HEAD:" + p), p)]
     if not new:
         return None
     include = list(new)
     for p in new:
-        extra = [partner(p)] + (VISION if PHASE_DOC.fullmatch(p) else [])
-        include += [q for q in extra if q not in include and finished(show(":" + q))]
+        if m := DECISION.fullmatch(p):
+            extra = VISION + citing(m.group(1))
+        else:
+            extra = [partner(p)] + (VISION if PHASE_DOC.fullmatch(p) else [])
+        include += [q for q in extra if q not in include and finished(show(":" + q), q)]
+    include += cited_decisions(include, decision_files())
     return COMMIT_TASK.format(new=", ".join(new)) + documents(["CONTRIBUTING.md"] + include)
 
 
@@ -128,6 +170,7 @@ def merge_check():
     paths = [p for p in paths if show(":" + p) is not None]
     if not paths:
         return None
+    paths += cited_decisions(paths, decision_files())
     diff = git("diff", "--cached", "HEAD", "--", ".", ":(exclude)docs/des_req_templates")
     if not diff.strip():
         return None

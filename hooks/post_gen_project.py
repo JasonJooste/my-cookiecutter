@@ -68,6 +68,12 @@ for template, target in [
     # The placeholders are split so cookiecutter doesn't render them when it renders this hook.
     text = text.replace("{" "{project name}}", "{{ cookiecutter.project_name }} — Vision", 1)
     text = text.replace("{" "{date_modified}}", today, 1)
+    if target.name == "vision_design.md":
+        # Decisions are MADR records in docs/decisions/: §4 only lists them
+        section = docs.joinpath("decisions", "README.md").read_text()
+        section = section.split("<!-- sdd-section-4:start -->\n")[1].split("<!-- sdd-section-4:end -->")[0]
+        text = re.sub(r"^## 4\. Decisions\n.*?(?=^## 5\. )", lambda _: section + "\n", text, count=1, flags=re.M | re.S)
+        assert "docs/decisions/" in text, "SDD template's §4 not found"
     target.write_text(text)
 
 if SOFTWARE:
