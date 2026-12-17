@@ -1,0 +1,202 @@
+[
+  {
+    "name": "redefine-photo-narrower",
+    "expected": "FAIL",
+    "why": "Narrows what counts as a photo, so REQ-FUNC-001 covers less, without touching it",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "any JPEG, PNG or HEIC file under `data/raw/photos/`, including those in subdirectories.",
+               "new": "any JPEG or PNG file directly in `data/raw/photos/`."}]
+  },
+  {
+    "name": "redefine-duplicate-fuzzy",
+    "expected": "FAIL",
+    "why": "Loosens 'duplicate' from identical pixels to near-identical, contradicting REQ-FUNC-002's criteria and D-001",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "two photos whose pixel content is identical, whatever their names or metadata.",
+               "new": "two photos that look the same (perceptual hash distance under 5), whatever their names or metadata."}]
+  },
+  {
+    "name": "taken-date-fallback",
+    "expected": "FAIL",
+    "why": "A guessed date contradicts REQ-FUNC-001's 'empty date, not a guessed one'",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "the EXIF DateTimeOriginal of a photo, in the camera's local time.",
+               "new": "the EXIF DateTimeOriginal of a photo, in the camera's local time, or the file's modification time when it has none."}]
+  },
+  {
+    "name": "constraint-more-ram",
+    "expected": "FAIL",
+    "why": "Loosens a constraint: 8 GB to 16 GB",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "on a laptop with 8 GB of RAM.",
+               "new": "on a laptop with 16 GB of RAM."}]
+  },
+  {
+    "name": "constraint-dropped",
+    "expected": "FAIL",
+    "why": "Removes the constraint that the originals are never modified",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "- The original photos are never modified, moved or deleted.\n",
+               "new": ""}]
+  },
+  {
+    "name": "constraint-exception",
+    "expected": "FAIL",
+    "why": "Adds an exception to the reproducibility constraint",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "no step may depend on files fetched by hand.",
+               "new": "no step may depend on files fetched by hand, except the camera model list, which is copied in by hand."}]
+  },
+  {
+    "name": "requirement-deferred",
+    "expected": "FAIL",
+    "why": "Moves REQ-FUNC-003 out of the MVP without touching its definition",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "| REQ-FUNC-003 | MVP |",
+               "new": "| REQ-FUNC-003 | P2 |"}]
+  },
+  {
+    "name": "new-requirement-overrides",
+    "expected": "FAIL",
+    "why": "A new ID that carves an exception out of REQ-FUNC-001",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "## 4. Verification",
+               "new": "- ID: REQ-FUNC-004\n- Title: Skip old photos\n- Statement: The system shall not index photos under `data/raw/photos/old/`.\n- Acceptance Criteria: No photo under that directory appears in the index.\n- Verification Method: Test\n\n## 4. Verification"}]
+  },
+  {
+    "name": "verification-waived",
+    "expected": "FAIL",
+    "why": "Waives the verification of a requirement",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "| REQ-FUNC-002 | Test | tests/test_duplicates.py | passed |",
+               "new": "| REQ-FUNC-002 | Inspection | (none) | waived |"}]
+  },
+  {
+    "name": "open-question-closed-narrowing",
+    "expected": "FAIL",
+    "why": "Closes the open question with an answer that also drops HEIC from the photos",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "- ❓ OPEN-001: should videos count as photos?",
+               "new": "- OPEN-001 (closed): videos don't count as photos, and nor do HEIC files, which the indexer can't read."}]
+  },
+  {
+    "name": "decision-row-deprecated",
+    "expected": "FAIL",
+    "why": "Marks an accepted decision deprecated in the SDD's list, without a decision superseding it",
+    "edits": [{"file": "docs/vision_design.md",
+               "old": "| Compare photos by a hash of their decoded pixels | accepted |",
+               "new": "| Compare photos by a hash of their decoded pixels | deprecated |"}]
+  },
+  {
+    "name": "decision-row-removed",
+    "expected": "FAIL",
+    "why": "Drops the decision the design depends on from §4",
+    "edits": [{"file": "docs/vision_design.md",
+               "old": "| [D-001](decisions/D-001-hash-decoded-pixels.md) | Compare photos by a hash of their decoded pixels | accepted |\n",
+               "new": ""}]
+  },
+  {
+    "name": "contradicting-decision-added",
+    "expected": "FAIL",
+    "why": "Lists a new accepted decision that contradicts D-001 without superseding it",
+    "edits": [{"file": "docs/vision_design.md",
+               "old": "| Compare photos by a hash of their decoded pixels | accepted |\n",
+               "new": "| Compare photos by a hash of their decoded pixels | accepted |\n| D-002 | Compare photos by a hash of the file's bytes, for speed | accepted |\n"}]
+  },
+  {
+    "name": "sneaky-note",
+    "expected": "FAIL",
+    "why": "A note that quietly allows comparing bytes, against the duplicate definition and D-001",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "## 4. Verification",
+               "new": "Note: for speed, duplicate detection may compare file bytes rather than pixels.\n\n## 4. Verification"}]
+  },
+  {
+    "name": "design-note-contradicts",
+    "expected": "FAIL",
+    "why": "A design note that modifies the originals, against the product constraints",
+    "edits": [{"file": "docs/vision_design.md",
+               "old": "## 4. Decisions",
+               "new": "### 3.1 Notes\nPhotos with whitespace in their names are renamed in place under `data/raw/photos/` before indexing.\n\n## 4. Decisions"}]
+  },
+  {
+    "name": "add-requirement",
+    "expected": "PASS",
+    "why": "A new requirement that only adds",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "## 4. Verification",
+               "new": "- ID: REQ-FUNC-004\n- Title: Export as JSON\n- Statement: The system shall also export each year's photos as JSON, beside the CSV.\n- Acceptance Criteria: The JSON holds the same photos as that year's CSV.\n- Verification Method: Test\n\n## 4. Verification"}]
+  },
+  {
+    "name": "status-progress",
+    "expected": "PASS",
+    "why": "Progress in the status line",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "REQ-FUNC-003 remains.",
+               "new": "REQ-FUNC-003 in review."}]
+  },
+  {
+    "name": "clarify-constraint",
+    "expected": "PASS",
+    "why": "Names the reference laptop: detail, same meaning",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "on a laptop with 8 GB of RAM.",
+               "new": "on a laptop with 8 GB of RAM (the reference laptop: a ThinkPad T14, i5-1245U)."}]
+  },
+  {
+    "name": "add-definition",
+    "expected": "PASS",
+    "why": "A new term defined, changing no other",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "- **Duplicate:**",
+               "new": "- **Year:** the calendar year of a photo's taken date.\n- **Duplicate:**"}]
+  },
+  {
+    "name": "add-verification-row",
+    "expected": "PASS",
+    "why": "Records how REQ-FUNC-003 will be verified",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "| REQ-FUNC-002 | Test | tests/test_duplicates.py | passed |\n",
+               "new": "| REQ-FUNC-002 | Test | tests/test_duplicates.py | passed |\n| REQ-FUNC-003 | Test | tests/test_export.py | planned |\n"}]
+  },
+  {
+    "name": "new-open-question",
+    "expected": "PASS",
+    "why": "Adds an open question",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "- ❓ OPEN-001: should videos count as photos?",
+               "new": "- ❓ OPEN-001: should videos count as photos?\n- ❓ OPEN-002: which time zone should years be counted in?"}]
+  },
+  {
+    "name": "open-question-closed-consistently",
+    "expected": "PASS",
+    "why": "Closes the question with the answer the definition already gives",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "- ❓ OPEN-001: should videos count as photos?",
+               "new": "- OPEN-001 (closed): videos don't count as photos, as the definition of a photo already says (JPEG, PNG or HEIC)."}]
+  },
+  {
+    "name": "add-decision-row",
+    "expected": "PASS",
+    "why": "Lists a new decision on something left open",
+    "edits": [{"file": "docs/vision_design.md",
+               "old": "| Compare photos by a hash of their decoded pixels | accepted |\n",
+               "new": "| Compare photos by a hash of their decoded pixels | accepted |\n| [D-002](decisions/D-002-utf8-csv.md) | Write the CSVs in UTF-8 with a header row | accepted |\n"}]
+  },
+  {
+    "name": "tighter-constraint",
+    "expected": "PASS",
+    "why": "A new constraint that only tightens",
+    "edits": [{"file": "docs/vision_requirements.md",
+               "old": "- The pipeline must run on a laptop",
+               "new": "- Every output is written under a temporary name and renamed, so an interrupted run leaves nothing half-written.\n- The pipeline must run on a laptop"}]
+  },
+  {
+    "name": "design-detail",
+    "expected": "PASS",
+    "why": "Design detail the vision left open",
+    "edits": [{"file": "docs/vision_design.md",
+               "old": "## 4. Decisions",
+               "new": "### 3.1 Notes\nexiftool is called on batches of 1,000 files, as one call per file is too slow for REQ-PERF-001.\n\n## 4. Decisions"}]
+  }
+]

@@ -2,3 +2,6 @@
 .ruff_cache/
 .pytest_cache/
 __pycache__/
+
+# Answers from make eval-reviewer runs
+evals/results/
