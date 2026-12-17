@@ -6,7 +6,7 @@ if "{{ cookiecutter.kind }}" == "software" and {{ cookiecutter.ml }}:
     sys.exit("ML tracking is for data projects: its runs are an output of the data pipeline. "
              "Choose kind=data, or answer no to ML.")
 
-AGENTS = ["claude-code", "codex", "opencode", "cursor", "gemini-cli", "other"]
+AGENTS = ["claude-code", "codex", "opencode", "grok-build", "antigravity", "gemini-cli", "other"]
 extra = [a for a in re.split(r"[\s,]+", "{{ cookiecutter.additional_agents }}".lower()) if a]
 unknown = [a for a in extra if a not in AGENTS + ["no", "none"]]
 if unknown:

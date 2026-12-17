@@ -17,20 +17,27 @@ import subprocess
 AGENT_NAMES = {
     "claude-code": "Claude Code",
     "codex": "OpenAI Codex CLI",
-    "cursor": "Cursor CLI",
+    "grok-build": "Grok Build (formerly Cursor)",
     "opencode": "opencode",
+    "antigravity": "Antigravity CLI",
     "gemini-cli": "Gemini CLI",
     "other": "another agent",
 }
 # Each agent's own config, which no agent may edit (they'd lift their own rules)
-AGENT_CONFIG = {"claude-code": ".claude", "codex": ".codex", "cursor": ".cursor", "opencode": "opencode.json",
-                "gemini-cli": ".gemini"}
+AGENT_CONFIG = {"claude-code": ".claude", "codex": ".codex", "grok-build": ".grok", "opencode": "opencode.json",
+                "antigravity": ".agents", "gemini-cli": ".gemini"}
+# Each agent's key in COMMAND_RULES
+RULE_KEY = {"claude-code": "claude", "codex": "codex", "grok-build": "grok", "opencode": "opencode",
+            "antigravity": "antigravity", "gemini-cli": "gemini"}
 COMMAND_RULES = [
     dict(
         what="approve changes to the documents (`make approve-docs`, `approve_docs.py`): the user approves",
         claude=["Bash(*approve-docs*)", "Bash(*approve_docs*)"],
         codex=[["make", "approve-docs"], [["python", "python3"], "scripts/git-hooks/approve_docs.py"]],
+        grok=["Bash(*approve-docs*)", "Bash(*approve_docs*)"],
         opencode=["*approve-docs*", "*approve_docs*"],
+        antigravity=["make approve-docs", "python3 scripts/git-hooks/approve_docs.py",
+                     "python scripts/git-hooks/approve_docs.py"],
         gemini=[r".*approve[-_]docs.*"],
         copilot=[],
     ),
@@ -40,13 +47,17 @@ COMMAND_RULES = [
         claude=["Bash(*rename_spaces.py*--apply*)", "Bash(*rename_spaces.py*--undo*)"],
         # Prefix rules can't see a flag, so Codex blocks the dry run too
         codex=[["python3", "scripts/rename_spaces.py"]],
+        grok=["Bash(*rename_spaces.py*--apply*)", "Bash(*rename_spaces.py*--undo*)"],
         opencode=["*rename_spaces.py*--apply*", "*rename_spaces.py*--undo*"],
+        # Prefix rules again, as Codex's
+        antigravity=["python3 scripts/rename_spaces.py", "python scripts/rename_spaces.py"],
         gemini=[r".*rename_spaces\.py.*--(apply|undo).*"],
         copilot=[],
     ),
     dict(
         what="skip or turn off the git hooks that check the documents (`--no-verify`, `core.hooksPath`)",
         claude=["Bash(*--no-verify*)", "Bash(*core.hooksPath*)"],
+        grok=["Bash(*--no-verify*)", "Bash(*core.hooksPath*)"],
         opencode=["*--no-verify*", "*core.hooksPath*"],
         gemini=[r".*--no-verify.*", r".*core\.hooksPath.*"],
         copilot=[],
@@ -58,9 +69,12 @@ COMMAND_RULES = [
         claude=["Bash(keyring *)", "Bash(*-m keyring*)", "Bash(*get_password*)", "Bash(*secret-tool *)",
                 "Bash(*kwallet-query*)", "Bash(*/.secrets*)", "Read(~/.secrets/**)"],
         codex=[["keyring"], [["python", "python3"], "-m", "keyring"], ["secret-tool"], ["kwallet-query"]],
-        cursor=["Shell(keyring)", "Shell(secret-tool)", "Shell(kwallet-query)", "Read(~/.secrets/**)"],
+        grok=["Bash(keyring *)", "Bash(*-m keyring*)", "Bash(*get_password*)", "Bash(*secret-tool *)",
+              "Bash(*kwallet-query*)", "Bash(*/.secrets*)", "Read(~/.secrets/**)"],
         opencode=["keyring *", "*-m keyring*", "*get_password*", "secret-tool *", "kwallet-query *", "*/.secrets*"],
         opencode_read=["*/.secrets/*"],
+        antigravity=["keyring", "python3 -m keyring", "python -m keyring", "secret-tool", "kwallet-query"],
+        antigravity_read=["~/.secrets"],
         gemini=[r"(keyring|secret-tool|kwallet-query)\b.*", r".*(-m keyring|get_password|/\.secrets).*"],
         gemini_read=[r"/\.secrets/"],
         copilot=["shell(keyring)", "shell(secret-tool)", "shell(kwallet-query)"],
@@ -74,7 +88,7 @@ PROTECTED_PATHS = [
     ("data/interim/clean", True, "built by make clean-data"),
     (".mounts", True, "read-only mounts of raw data"),
 ]
-FILE_AGENTS = ["claude-code", "codex", "cursor", "opencode"]  # the agents with a project-level rules file
+FILE_AGENTS = ["claude-code", "codex", "grok-build", "opencode"]  # the agents with a project-level rules file
 
 
 def agent_rules(agents, data):
@@ -113,12 +127,22 @@ def write_codex(commands, paths):
     return str(path)
 
 
-def write_cursor(commands, paths):
-    deny = [p for r in commands for p in r.get("cursor", [])]
-    deny += [f"Write({p})" if is_file(p) else f"Write({p}/**)" for p, _ in paths]
-    path = pathlib.Path(".cursor/cli.json")
+def write_grok(commands, paths):
+    """Grok Build reads [permission] from a project's .grok/config.toml (its settings reference). Its
+    docs show Bash(git *) but don't say what * matches: the rules assume a glob over the whole command."""
+    deny = [p for r in commands for p in r.get("grok", [])]
+    deny += [f"Edit({p})" if is_file(p) else f"Edit({p}/**)" for p, _ in paths]
+    lines = [
+        "# What no agent may do in this project (AGENTS.md, docs/agent-setup.md), written when the project",
+        "# was made. Deny wins over allow and ask. Add your own allow and ask rules beside these.",
+        "[permission]",
+        "deny = [",
+        *[f"  {json.dumps(d)}," for d in deny],
+        "]",
+    ]
+    path = pathlib.Path(".grok/config.toml")
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(dict(permissions=dict(allow=[], deny=deny)), indent=2) + "\n")
+    path.write_text("\n".join(lines) + "\n")
     return str(path)
 
 
@@ -149,23 +173,51 @@ def gemini_policy(commands, paths):
     return "\n".join(out)
 
 
+def antigravity_permissions(commands, paths):
+    """Antigravity's rules: command() matches by whole words from the command's start."""
+    deny = [f"command({p})" for r in commands for p in r.get("antigravity", [])]
+    deny += [f"read_file({p})" for r in commands for p in r.get("antigravity_read", [])]
+    deny += [f"write_file({p})" for p, _ in paths]
+    return json.dumps(dict(permissions=dict(deny=deny)), indent=2)
+
+
 def unenforced(agent, commands, paths):
-    key = dict(claude="claude", codex="codex", cursor="cursor", opencode="opencode")[agent.split("-")[0]]
-    missing = [r["what"] for r in commands if not r.get(key)]
+    missing = [r["what"] for r in commands if not r.get(RULE_KEY[agent])]
     if agent == "codex":
         missing.append("edit the protected paths")
     return missing
 
 
 def manual_steps(agents, commands, paths):
-    """Markdown for the agents set up by hand: Gemini CLI, and any other (Copilot CLI included)."""
+    """Markdown for the agents set up by hand: Antigravity CLI, Gemini CLI, and any other (Copilot CLI
+    included)."""
     out = []
+    if "antigravity" in agents:
+        out += [
+            "### Antigravity CLI",
+            "",
+            "Antigravity keeps rules in three scopes: Global (`~/.gemini/antigravity-cli/settings.json`),",
+            "Project and Shared. Its docs don't say where Project rules are stored, so they can't be written",
+            "for you. In `agy`, run `/permissions`, pick the Project scope, and add each deny rule below; or",
+            "merge them into the Global file, where they apply in every project. Its rules match a command",
+            "by whole words from its start, so it can't stop an agent from these: "
+            + "; ".join(r["what"].split(" (")[0] for r in commands if not r.get("antigravity")) + ".",
+            "Its docs say a `read_file` rule covers everything inside a directory, and `write_file` works",
+            "\"the same\", but not whether `~` is expanded: if `/permissions` shows it unexpanded, give",
+            "the full path.",
+            "",
+            "```json",
+            antigravity_permissions(commands, paths),
+            "```",
+            "",
+        ]
     if "gemini-cli" in agents:
         out += [
             "### Gemini CLI",
             "",
-            "Gemini CLI would read project policies from `.gemini/policies/`, but its docs say that tier doesn't",
-            "work at present, and Antigravity CLI has replaced Gemini CLI. Put these rules in",
+            "Antigravity CLI replaced Gemini CLI on 2026-06-18, except for Code Assist licences and paid API",
+            "keys. Gemini CLI would read project policies from `.gemini/policies/`, but its docs say that tier",
+            "doesn't work at present (google-gemini/gemini-cli#18186). Put these rules in",
             f"`~/.gemini/policies/{SLUG}.toml` instead (they then apply in every project):",
             "",
             "```toml",
@@ -195,7 +247,7 @@ def manual_steps(agents, commands, paths):
 
 def write_agent_rules(agents, data):
     commands, paths = agent_rules(agents, data)
-    writers = dict(zip(FILE_AGENTS, [write_claude, write_codex, write_cursor, write_opencode], strict=True))
+    writers = dict(zip(FILE_AGENTS, [write_claude, write_codex, write_grok, write_opencode], strict=True))
     rows = []
     for agent in agents:
         if agent in writers:
@@ -203,8 +255,7 @@ def write_agent_rules(agents, data):
             missing = unenforced(agent, commands, paths)
             note = {
                 "codex": " (loaded once you trust the project)",
-                # Cursor's CLI docs moved while this was written, so the format couldn't be rechecked
-                "cursor": " (check against Cursor's current docs)",
+                "grok-build": " (its docs don't say what `*` matches: check that the `*…*` rules hold)",
             }.get(agent, "")
             rows.append(f"| {AGENT_NAMES[agent]} | `{path}`{note} | {'; '.join(missing) or 'nothing'} |")
         else:
