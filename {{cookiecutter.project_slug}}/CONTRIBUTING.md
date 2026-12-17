@@ -68,7 +68,7 @@ lists them.
 The phase documents **fill in the gaps** that the vision leaves open for that phase:
 
 - **Requirements:** which vision requirements the phase covers (the ones tagged with it in §2.6),
-  cited by ID (`R-FUNC-IMP-007`), with the details the vision leaves out, such as acceptance
+  cited by ID (`REQ-FUNC-007`), with the details the vision leaves out, such as acceptance
   criteria, exact limits and edge cases.
 - **Design:** what the vision marks as illustrative or left to a phase, such as exact field names,
   module layout and error messages, plus the decisions taken while building it (as records in
@@ -130,7 +130,7 @@ project does, or how it fits together, goes into the vision.
 
 ## IDs and open questions
 
-- **Requirement IDs** (`R-AREA-NNN`, functional `R-FUNC-<GROUP>-NNN`) and **decision IDs** (`D-nnn`)
+- **Requirement IDs** (`REQ-<AREA>-<NNN>`, as the SRS template's §3 defines them, e.g. `REQ-FUNC-007`) and **decision IDs** (`D-nnn`)
   are unique and never reused. Design views and decisions cite the requirement IDs they implement. A
   requirement that is dropped or replaced keeps a struck-through row that points to what replaced it.
 - **Open questions** are marked `❓ OPEN-nnn` where they arise and listed in the document's appendix.

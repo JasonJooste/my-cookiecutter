@@ -23,9 +23,9 @@ VISION = ["docs/vision_requirements.md", "docs/vision_design.md"]
 PHASE_DOC = re.compile(r"docs/branches/[^/]+_(requirements|design)\.md")
 DECISION = re.compile(r"docs/decisions/(D-\d{3})-[^/]+\.md")
 DECISION_ID = re.compile(r"\bD-\d{3}\b")
-# Requirements (REQ-FUNC-001, R-FUNC-IMP-007, optionally -<version>), decisions (D-007), and the
-# templates' design views (001-<title>) when they're written ID: 001-...
-ID = re.compile(r"\b(?:(?:REQ|R)-[A-Z]+(?:-[A-Z]+)*-\d{3}(?:-\d+)?|D-\d{3})\b")
+# Requirements (REQ-<AREA>-<NNN>, as the SRS template has them, optionally -<version>), decisions
+# (D-007), and the templates' design views (001-<title>) when they're written ID: 001-...
+ID = re.compile(r"\b(?:REQ-[A-Z]+-\d{3}(?:-\d+)?|D-\d{3})\b")
 ID_LINE = re.compile(r"^\s*(?:[-*]\s*)?\**ID\**\s*:\s*\**\s*(\S+?)\**\s*$")
 ACCEPTED = re.compile(r"^status:\s*[\"']?accepted\b", re.MULTILINE | re.IGNORECASE)
 # The documents' own files: the templates (vendored) and READMEs are not checked
