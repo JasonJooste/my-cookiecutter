@@ -1,5 +1,6 @@
 # {{ cookiecutter.project_name }}: {{ cookiecutter.description }}
 #
+{% if cookiecutter.kind == "data" %}
 #   raw/...                    source data, only ever read: small files tracked in git,
 #                              the rest mounted read-only from outside the repo
 #   external/<source>/...      third-party data, downloaded by scripts/download/<source>.py
@@ -23,6 +24,16 @@
 #
 #   Settings: defaults in settings.yaml, typed and loaded by scripts/settings.py
 #   (pydantic-settings). SETTINGS_<NAME>=<value> make ... overrides one for a run.
+{% else %}
+#   The package is src/{{ cookiecutter.project_slug }}/, installed into .venv in editable mode.
+#   make (all) installs it, then lints and tests it.
+#
+#   Add a line here for each target you add: what it does.
+#
+#   Settings: defaults in settings.yaml, typed and loaded by
+#   src/{{ cookiecutter.project_slug }}/settings.py (pydantic-settings). SETTINGS_<NAME>=<value>
+#   overrides one for a run.
+{% endif %}
 #   Secrets are read from the system keyring (make secret asks for one and stores it),
 #   or from ~/.secrets/<name> where there's no keyring.
 #
@@ -33,10 +44,13 @@
 {% endif %}
 #   Python packages: pyproject.toml, locked in uv.lock, installed into .venv by uv (make venv).
 #   make lint checks the code with ruff, make format fixes what it can, make test runs tests/.
+{% if cookiecutter.kind == "data" %}
 #   notebooks/ is for exploring: make hooks also strips their outputs on commit.
+{% endif %}
 #
 #   make hooks turns on the git hooks that check the SRS and SDD (see CONTRIBUTING.md).
 #
+{% if cookiecutter.kind == "data" %}
 #   make clean removes what's quick to rebuild: clean/, interim/ and product/, but not
 #   what KEEP lists or the downloads in external/. make purge removes all of it.
 #
@@ -51,13 +65,26 @@ endif
 
 # Python tools come from .venv, which uv syncs whenever pyproject.toml or uv.lock changes.
 # It also puts scripts/ on the venv's path, so tests and notebooks can import from it.
+{% else %}
+#   make clean removes caches and build output; make purge removes .venv too.
+
+# The package and its tools are in .venv, which uv syncs whenever pyproject.toml or uv.lock changes.
+{% endif %}
 VENV := .venv
 PY   := $(VENV)/bin/python
 
+{% if cookiecutter.kind == "data" %}
 .PHONY: all help hooks venv apt lint format test mounts mount unmount mount-status secret{% if cookiecutter.ml %} mlflow-ui{% endif %} external clean-data index clean purge
+{% else %}
+.PHONY: all help hooks venv apt lint format test secret clean purge
+{% endif %}
 .DELETE_ON_ERROR:
 
+{% if cookiecutter.kind == "data" %}
 all: index
+{% else %}
+all: lint test
+{% endif %}
 
 # The comment at the top of this file
 help:
@@ -69,7 +96,9 @@ $(VENV)/.installed: pyproject.toml $(wildcard uv.lock)
 	@command -v uv >/dev/null || { echo "make venv needs uv: pipx install uv," \
 	  "or see https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
 	uv sync --quiet
+{% if cookiecutter.kind == "data" %}
 	@echo "$(CURDIR)/scripts" > "$$($(PY) -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/project_scripts.pth"
+{% endif %}
 	@touch $@
 
 # System packages from apt-requirements.txt; only asks for sudo if some are missing
@@ -83,17 +112,24 @@ apt:
 	  for p in $$missing; do grep "^$$p\b" apt-requirements.txt | sed 's/^/  /'; done; \
 	  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q $$missing; fi
 
+{% if cookiecutter.kind == "data" %}
 # The doc checks in scripts/git-hooks/ (CONTRIBUTING.md), and nbstripout, which strips notebook
 # outputs as they're committed (.gitattributes; it needs make venv). Git config isn't cloned, so
 # run this in every clone. No fast-forward merges: they skip the merge hook. Pulls still fast-forward.
+{% else %}
+# The doc checks in scripts/git-hooks/ (CONTRIBUTING.md). Git config isn't cloned, so run this in
+# every clone. No fast-forward merges: they skip the merge hook. Pulls still fast-forward.
+{% endif %}
 hooks:
 	git config core.hooksPath scripts/git-hooks
 	git config merge.ff false
 	git config pull.ff true
+{% if cookiecutter.kind == "data" %}
 	git config filter.nbstripout.clean "$(PY) -m nbstripout"
 	git config filter.nbstripout.smudge cat
 	git config filter.nbstripout.required true
 	git config diff.ipynb.textconv "$(PY) -m nbstripout -t"
+{% endif %}
 
 # Check the code with ruff; format fixes what it can
 lint: | $(VENV)/.installed
@@ -107,6 +143,7 @@ format: | $(VENV)/.installed
 test: | $(VENV)/.installed
 	@$(PY) -m pytest
 
+{% if cookiecutter.kind == "data" %}
 # Asks where each mount comes from; writes mounts.toml
 mounts:
 	@python3 scripts/mounts.py configure
@@ -120,11 +157,16 @@ unmount:
 mount-status:
 	@python3 scripts/mounts.py status
 
+{% endif %}
 # Store a secret in the system keyring, where settings.py finds it. It asks which secret, and
 # adds a new one's field to settings.py; the value is typed at a prompt that doesn't show it.
 # Nothing goes on the command line, so nothing reaches shell history or ps.
 secret: | $(VENV)/.installed
+{% if cookiecutter.kind == "data" %}
 	@$(PY) scripts/settings.py store-secret
+{% else %}
+	@$(PY) -m {{ cookiecutter.project_slug }}.settings store-secret
+{% endif %}
 
 {% if cookiecutter.ml %}
 # Browse the training runs and models in interim/mlflow/
@@ -132,6 +174,7 @@ mlflow-ui: | $(VENV)/.installed
 	@$(PY) scripts/tracking.py ui
 
 {% endif %}
+{% if cookiecutter.kind == "data" %}
 # Always run: the script skips sources already downloaded
 external: | $(VENV)/.installed
 	@$(PY) scripts/build_external.py
@@ -155,3 +198,11 @@ clean:
 # Remove everything, kept outputs and downloads included
 purge:
 	rm -rf clean interim product external
+{% else %}
+clean:
+	rm -rf .ruff_cache .pytest_cache dist
+	find . -name __pycache__ -not -path './.venv/*' -prune -exec rm -rf {} +
+
+purge: clean
+	rm -rf $(VENV)
+{% endif %}

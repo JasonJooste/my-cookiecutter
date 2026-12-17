@@ -6,7 +6,11 @@ A [cookiecutter](https://cookiecutter.readthedocs.io) template for data projects
 pipx run cookiecutter ~/Documents/projects/my-cookiecutter
 ```
 
-The generated project has:
+It asks what kind of project it is:
+- **data** (the default): a pipeline from raw data to outputs, everything below.
+- **software**: a Python package in `src/<slug>/`, installed into `.venv` in editable mode, with `settings.py` inside it. It has none of the data pipeline (no `raw/`, mounts, `external/`, `clean/`, `interim/`, `product/`, cleaners, indexers or notebooks). It keeps the rest: uv, ruff and pytest (`make` lints and tests), settings and secrets, the SRS/SDD workflow and its git hooks, and `CLAUDE.md` and the Claude Code deny rules for secrets. ML tracking is for data projects only: asking for it with software stops generation.
+
+A data project has:
 - `raw/`: source data, only ever read. Directories kept outside the repo are bind-mounted read-only (`make mounts` asks where they live; every make run mounts them). They're mounted in the hidden `.mounts/`, with a symlink at each mount point, so they stay out of the file manager's sidebar. Their config stays out of git.
 - `external/`: third-party data, downloaded once by `make external`. Each source is a module in `scripts/download/` with a `download(dst)` function, written into a hidden directory and renamed into `external/<source>/` when it's done. `make clean` spares it.
 - `clean/`: `raw/` and `external/` (as `clean/external/`) made ready to use. Cleaners in `scripts/clean/` rewrite the files they claim; everything else is a symlink back to its source. Stale files are pruned, and `clean/.sources.csv` records each file's source.
@@ -25,6 +29,7 @@ The generated project has:
 
 ## Design decisions
 
+- **One template, two kinds.** Software projects are made from the same files as data projects, so a change to the shared parts (docs workflow, settings, tooling) reaches both. Rendered files branch on `kind`; the post-generation hook deletes the data-only files and moves `settings.py` into the package, as `scripts/` isn't rendered.
 - **The layout follows Cookiecutter Data Science's.** `raw → clean → interim → product` is CCDS's `raw → interim → processed`, with `clean/` added for per-file fixes and the last stage named for what it is. Downloads are CCDS's `external/`, kept out of `raw/` because `raw/` is read-only and mounted, and because what can be downloaded again shouldn't need backing up.
 
 - **Raw data mounts live in a hidden directory, with a symlink at each mount point.** Mounted at the mount point itself, each one showed up in the file manager's sidebar, as GVfs lists FUSE mounts under the home directory. `x-gvfs-hide` is the usual fix, but bindfs is built against libfuse 2, which rejects `x-` options, and the flag only takes effect through `mount(8)` and `/etc/fstab`, which need sudo for every mount. GVfs leaves out mounts below a hidden directory, so `scripts/mounts.py` mounts `raw/diary` at `.mounts/diary` and makes `raw/diary` a symlink to it. Scripts follow the symlink, as `visible_files` already followed links. Projects mounted the old way: `make unmount`, then `make mount`.

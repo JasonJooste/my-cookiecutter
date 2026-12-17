@@ -2,9 +2,15 @@
   "project_name": "My Project",
   "project_slug": "{{ cookiecutter.project_name.lower().replace(' ', '_').replace('-', '_') }}",
   "description": "What this project makes, in one line",
+  "kind": ["data", "software"],
   "ml": false,
   "__prompts__": {
-    "ml": "Will it train ML models? (adds MLflow tracking)"
+    "kind": {
+      "__prompt__": "What kind of project?",
+      "data": "data: a pipeline from raw data to outputs, with mounts, cleaners and notebooks",
+      "software": "software: a Python package in src/, without the data pipeline"
+    },
+    "ml": "Will it train ML models? (adds MLflow tracking; data projects only)"
   },
   "_jinja2_env_vars": {
     "trim_blocks": true,

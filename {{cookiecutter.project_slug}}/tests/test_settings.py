@@ -2,7 +2,11 @@
 
 import pytest
 
+{% if cookiecutter.kind == "data" %}
 import settings as module
+{% else %}
+from {{ cookiecutter.project_slug }} import settings as module
+{% endif %}
 
 
 def test_default_comes_from_settings_yaml():

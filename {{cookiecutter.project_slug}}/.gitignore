@@ -1,3 +1,4 @@
+{% if cookiecutter.kind == "data" %}
 # Build output (make rebuilds it)
 /clean/
 /interim/
@@ -6,6 +7,11 @@
 # Downloaded third-party data (make external)
 /external/
 
+{% else %}
+# Build output
+/dist/
+
+{% endif %}
 # Python virtual environment (make venv); uv.lock is committed
 /.venv/
 /.ruff_cache/
@@ -14,15 +20,19 @@ __pycache__/
 
 # Personal Claude Code settings
 /.claude/settings.local.json
+{% if cookiecutter.kind == "data" %}
 
 # Undo log of scripts/rename_spaces.py: names from your raw data
 /renames.csv
+{% endif %}
 
 # Vim undo history
 *.un~
 
 # LibreOffice lock files
 .~lock.*#
+{% if cookiecutter.kind == "data" %}
 
 # Mount points under raw/, .mounts/ and mounts.toml are local to this machine:
 # scripts/mounts.py lists them in .git/info/exclude
+{% endif %}
