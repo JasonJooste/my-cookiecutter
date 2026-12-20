@@ -92,6 +92,15 @@ class Section(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class DocChecks(Section):
+    """The LLM checks of the documents, used by scripts/git-hooks/llm.py. What each one does is in
+    settings.yaml."""
+
+    check_model: str | None
+    review_model: str | None
+    llm_command: str | None
+
+
 # ml:start (removed by the template when the project doesn't train models)
 class Mlflow(Section):
     """Model tracking, used by scripts/tracking.py. What each one does is in settings.yaml."""
@@ -116,6 +125,7 @@ class Settings(BaseSettings):
     )
 
     example_threshold: float
+    doc_checks: DocChecks
 
     # ml:start
     mlflow: Mlflow

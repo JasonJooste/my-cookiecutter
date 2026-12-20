@@ -46,7 +46,7 @@ def repo(tmp_path, monkeypatch):
     git("commit", "-q", "-m", "init")
     prompts = tmp_path / "prompts"
     prompts.mkdir()
-    monkeypatch.setenv("LLM_COMMAND", f"sh -c 'cat > {prompts}/$$; echo VERDICT: PASS'")
+    monkeypatch.setenv("SETTINGS_DOC_CHECKS__LLM_COMMAND", f"sh -c 'cat > {prompts}/$$; echo VERDICT: PASS'")
     return tmp_path
 
 
@@ -106,7 +106,7 @@ def test_an_edit_after_approving_needs_approving_again(repo):
 
 
 def test_a_failing_reviewer_stops_the_commit_and_is_logged(repo, monkeypatch):
-    monkeypatch.setenv("LLM_COMMAND", "printf 'It narrows REQ-FUNC-001.\\nVERDICT: FAIL\\n'")
+    monkeypatch.setenv("SETTINGS_DOC_CHECKS__LLM_COMMAND", "printf 'It narrows REQ-FUNC-001.\\nVERDICT: FAIL\\n'")
     # Outside REQ-FUNC-001's block, so no ID changes: only the reviewer can catch it
     stage(repo, SRS + "\nExports skip empty rows.\n")
     assert doc_changes.staged_changed_ids() == {}
@@ -130,3 +130,11 @@ def test_approve_docs_needs_a_terminal(repo, monkeypatch):
     monkeypatch.setattr("sys.argv", ["approve_docs.py"])
     with pytest.raises(SystemExit, match="needs a terminal"):
         approve_docs.main()
+
+
+def test_the_models_are_settings(monkeypatch):
+    monkeypatch.delenv("SETTINGS_DOC_CHECKS__LLM_COMMAND", raising=False)
+    monkeypatch.setenv("SETTINGS_DOC_CHECKS__REVIEW_MODEL", "a-review-model")
+    assert check_docs.llm.command("review")[-2:] == ["-m", "a-review-model"]
+    monkeypatch.setenv("SETTINGS_DOC_CHECKS__LLM_COMMAND", "claude -p")
+    assert check_docs.llm.command("review") == ["claude", "-p"]

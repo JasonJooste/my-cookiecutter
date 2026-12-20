@@ -4,7 +4,7 @@ see "Automatic checks" in CONTRIBUTING.md.
 commit: changes to finished documents are gated first (doc_changes.py). One that changes or removes
         an existing ID needs the user's approval of exactly those changes (make approve-docs);
         without it the commit stops. Any other change to a finished document goes to a reviewer
-        model (git config docs.reviewModel), which passes it only if it adds without weakening.
+        model (settings.yaml: doc_checks.review_model), which passes it only if it adds without weakening.
         Then a document is checked the first time it's committed with no template guidance (➥) left in
         it: against its partner (SRS or SDD) if that's finished too, and a phase's against the vision.
         A decision record (docs/decisions/D-nnn-*.md) is checked the first time it's committed with
@@ -18,11 +18,11 @@ trailer FILE: (commit-msg) adds "Docs-approved: <reason>" to the message in FILE
         uses an approval; post-commit then deletes the approval.
 
 Exits 1, stopping the commit or merge, when the model reports a problem or can't be asked.
-The user can skip the checks with --no-verify. The models (git config docs.checkModel and
-docs.reviewModel) are called through llm.py. Each answer is logged, with its prompt, in
+The user can skip the checks with --no-verify. The models (settings.yaml: doc_checks) are
+called through llm.py. Each answer is logged, with its prompt, in
 .git/doc-review/, to build an evaluation set of the checks from.
 
-Usage: python3 scripts/git-hooks/check_docs.py commit|merge|trailer FILE|post-commit
+Usage: .venv/bin/python scripts/git-hooks/check_docs.py commit|merge|trailer FILE|post-commit
 """
 
 import json
@@ -261,8 +261,8 @@ def log(name, kind, prompt, answer, verdict):
 def run(name, prompt, kind="check"):
     """Ask the model; whether it passed. name says what's checked: "commit", "review", "merge"."""
     what = {"review": "the changes to the SRS, SDD and decisions"}.get(name, f"the SRS and SDD ({name})")
-    print(f"Checking {what} with `{' '.join(llm.command(kind))}`…", file=sys.stderr)
     try:
+        print(f"Checking {what} with `{' '.join(llm.command(kind))}`…", file=sys.stderr)
         answer = llm.ask(prompt, kind)
     except llm.Error as e:
         print(f"Doc check couldn't run: {e}\nTo skip it: --no-verify", file=sys.stderr)

@@ -1,3 +1,5 @@
 #!/bin/sh
 # An approval of changes to the documents is used up by the commit that makes them.
-exec python3 scripts/git-hooks/check_docs.py post-commit
+# .venv's Python, which has pydantic-settings for settings.yaml (make venv)
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
+exec "$PY" scripts/git-hooks/check_docs.py post-commit

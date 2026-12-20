@@ -1,4 +1,6 @@
 #!/bin/sh
 # Adds "Docs-approved: <reason>" to a commit that uses the user's approval of changes to the
 # documents (CONTRIBUTING.md, "Automatic checks"), so git log lists every approved change.
-exec python3 scripts/git-hooks/check_docs.py trailer "$1"
+# .venv's Python, which has pydantic-settings for settings.yaml (make venv)
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
+exec "$PY" scripts/git-hooks/check_docs.py trailer "$1"

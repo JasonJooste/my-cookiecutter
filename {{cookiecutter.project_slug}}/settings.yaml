@@ -6,6 +6,19 @@
 
 # Example: replace with the project's own settings (and remove the field from scripts/settings.py)
 example_threshold: 0.5
+
+# The LLM checks of the documents, run by the git hooks on commits and merges (scripts/git-hooks/llm.py;
+# CONTRIBUTING.md, "Automatic checks"). null: llm's default model (.venv/bin/llm models default <model>).
+# To use your own without editing this file, set an environment variable, e.g. in your shell profile:
+# SETTINGS_DOC_CHECKS__REVIEW_MODEL=<model>.
+doc_checks:
+  check_model: null                   # checks a document the first time it's committed finished, and merges
+  # Reviews changes to finished documents. A different model, or provider, from the coding agent's
+  # gives a second opinion that doesn't share its blind spots.
+  review_model: null
+  # Any other command that reads the prompt on stdin and prints the answer, e.g. "claude -p" or
+  # "ollama run llama3.1": used for every check as it is, without the models above
+  llm_command: null
 {% if cookiecutter.ml %}
 
 # Model tracking with MLflow (scripts/tracking.py), for any target that trains a model.

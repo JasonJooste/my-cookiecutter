@@ -11,19 +11,22 @@ each through a plugin, so the checks don't depend on any one provider. To set it
                                            (keys.json), or the provider's variable (ANTHROPIC_API_KEY)
   .venv/bin/llm models default <model>     the model used when none is set below (llm models lists them)
 
-Each kind of check can use its own model, set per clone with git config (empty: llm's default):
-  git config docs.checkModel <model>     the consistency checks of the documents (check_docs.py)
-  git config docs.reviewModel <model>    the reviewer of changes to the documents. Using a different
-                                         model, or provider, from the coding agent's gives a second
-                                         opinion that doesn't share its blind spots.
+Which model each kind of check uses is a setting in settings.yaml, doc_checks (null: llm's default),
+read through the project's settings.py (pydantic-settings, in .venv: make venv). Choose your own
+without editing settings.yaml with an environment variable, e.g. in your shell profile:
+  SETTINGS_DOC_CHECKS__CHECK_MODEL=<model>    the consistency checks of the documents (check_docs.py)
+  SETTINGS_DOC_CHECKS__REVIEW_MODEL=<model>   the reviewer of changes to the documents. Using a
+                                              different model, or provider, from the coding agent's
+                                              gives a second opinion that doesn't share its blind spots.
 
 To use another command altogether, one that reads the prompt on stdin and prints the answer, set
-git config llm.command "<command>" (or $LLM_COMMAND), e.g. "claude -p" or "ollama run llama3.1".
-It's used for every check as it is, without the models above.
+doc_checks.llm_command (SETTINGS_DOC_CHECKS__LLM_COMMAND="<command>"), e.g. "claude -p" or
+"ollama run llama3.1". It's used for every check as it is, without the models above.
 
-Usage: python3 scripts/git-hooks/llm.py [check|review] < prompt.txt
+Usage: .venv/bin/python scripts/git-hooks/llm.py [check|review] < prompt.txt
 """
 
+import importlib
 import os
 import shlex
 import shutil
@@ -36,29 +39,48 @@ VENV_LLM = BASE_DIR / ".venv/bin/llm"
 VENV_PYTHON = BASE_DIR / ".venv/bin/python"
 # Runs llm in .venv's Python with its key from the keyring
 KEYRING_RUNNER = Path(__file__).resolve().with_name("llm_keyring.py")
-MODEL_KEYS = {"check": "docs.checkModel", "review": "docs.reviewModel"}
+MODEL_FIELDS = {"check": "check_model", "review": "review_model"}
 
 
 class Error(Exception):
     pass
 
 
-def git_config(key):
-    return subprocess.run(["git", "config", "--get", key], capture_output=True, text=True).stdout.strip()
+def doc_checks():
+    """The doc_checks settings, read afresh (settings.yaml, then SETTINGS_DOC_CHECKS__* variables) by
+    the project's settings.py: scripts/settings.py, or src/<package>/settings.py."""
+    path = next(
+        (p for p in [BASE_DIR / "scripts/settings.py", *BASE_DIR.glob("src/*/settings.py")] if p.is_file()), None
+    )
+    if path is None:
+        raise Error(f"No settings.py in scripts/ or src/<package>/ under {BASE_DIR}")
+    if path.parent.name == "scripts":
+        sys.path.insert(0, str(path.parent))  # it imports repo.py beside it
+        name = "settings"
+    else:
+        name = f"{path.parent.name}.settings"
+    try:
+        module = importlib.import_module(name)
+        return module.Settings().doc_checks
+    except ModuleNotFoundError as e:
+        raise Error(f"{e.name} isn't installed here ({sys.executable}): run make venv") from None
+    except ValueError as e:  # pydantic's ValidationError: settings.yaml or a SETTINGS_ variable is wrong
+        raise Error(f"settings.yaml or a SETTINGS_ variable is invalid: {e}") from None
 
 
 def command(kind="check"):
-    """The command to run for a kind of check: llm.command if set, else llm with that kind's model."""
-    configured = os.environ.get("LLM_COMMAND") or git_config("llm.command")
-    if configured:
-        return shlex.split(configured)
+    """The command to run for a kind of check: doc_checks.llm_command if set, else llm with that kind's
+    model."""
+    settings = doc_checks()
+    if settings.llm_command:
+        return shlex.split(settings.llm_command)
     if VENV_LLM.exists():
         cmd = [str(VENV_PYTHON), str(KEYRING_RUNNER), "run"]
     else:
         cmd = [shutil.which("llm") or "llm"]  # an llm outside the project: its own keys
     # --no-log: llm would otherwise keep every prompt, documents and diffs included, in its own database
     cmd += ["--no-log"]
-    if model := git_config(MODEL_KEYS[kind]):
+    if model := getattr(settings, MODEL_FIELDS[kind]):
         cmd += ["-m", model]
     return cmd
 
@@ -70,7 +92,7 @@ def ask(prompt, kind="check"):
     try:
         result = subprocess.run(cmd, input=prompt, capture_output=True, text=True, env=env)
     except FileNotFoundError:
-        raise Error(f"{cmd[0]} not found: run make venv, or set llm.command (see {__file__})") from None
+        raise Error(f"{cmd[0]} not found: run make venv, or set doc_checks.llm_command (see {__file__})") from None
     if result.returncode:
         raise Error(f"{shlex.join(cmd)} failed ({result.returncode}): {result.stderr.strip()[-500:]}")
     return result.stdout

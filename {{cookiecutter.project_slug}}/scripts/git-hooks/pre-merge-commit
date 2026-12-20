@@ -1,4 +1,6 @@
 #!/bin/sh
 # Doc checks (CONTRIBUTING.md, "Automatic checks"). Runs only for merge commits: make hooks turns
 # off fast-forward merges so every merge gets one.
-exec python3 scripts/git-hooks/check_docs.py merge
+# .venv's Python, which has pydantic-settings for settings.yaml (make venv)
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
+exec "$PY" scripts/git-hooks/check_docs.py merge
